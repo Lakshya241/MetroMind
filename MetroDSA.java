@@ -145,7 +145,7 @@ class Station implements Serializable, Comparable<Station> {
 
     @Override
     public int hashCode() {
-        return Objects.hash(name.toLowerCase());
+        return Objects.hash(name.toLowerCase(Locale.ROOT));
     }
 
     @Override
@@ -363,7 +363,7 @@ class RouteResult implements Serializable {
 
     public boolean usesAirportExpress() {
         for (Station s : path) {
-            if (s.getName().toLowerCase().contains("airport") || s.getName().toLowerCase().contains("kial")) {
+            if (s.getName().toLowerCase(Locale.ROOT).contains("airport") || s.getName().toLowerCase(Locale.ROOT).contains("kial")) {
                 return true;
             }
         }
@@ -431,10 +431,10 @@ class MetroGraph implements Serializable {
         if (query == null || query.trim().isEmpty()) {
             return Collections.emptyList();
         }
-        String clean = query.trim().toLowerCase();
+        String clean = query.trim().toLowerCase(Locale.ROOT);
         List<Station> matches = new ArrayList<>();
         for (Station s : stations.values()) {
-            if (s.getName().toLowerCase().contains(clean)) {
+            if (s.getName().toLowerCase(Locale.ROOT).contains(clean)) {
                 matches.add(s);
             }
         }
