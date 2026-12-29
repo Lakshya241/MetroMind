@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
+<title>MetroMind · Bengaluru</title><style>/*STYLE*/</style>
+</head><body>
+<div id="app">
+<header>
+<svg class="logo" viewBox="0 0 46 42" aria-hidden="true"><path d="M5 34V9Q5 2 10 8L23 24 36 8Q41 2 41 9V34" stroke="#ffca48" stroke-width="6" stroke-linejoin="round" fill="none"/><g fill="#073f35" stroke="white" stroke-width="3"><circle cx="5" cy="35" r="4"/><circle cx="41" cy="35" r="4"/></g></svg>
+<strong>MetroMind</strong><span class="city" id="count"></span>
+<button id="directory" aria-label="Search stations"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg><span>Search stations</span></button>
+<button id="wallet"><span>Travel card</span> <b id="credit">₹0</b></button>
+<button id="theme" aria-label="Switch to dark theme"></button>
+</header>
+<main>
+<section class="plan">
+<div class="row intro"><h1>Journey planner</h1><span class="eyebrow">Simulation</span></div>
+<div class="pair"><button id="from"></button><button id="to"></button><button id="swap" aria-label="Swap stations"></button></div>
+<div class="row time"><label for="hour">Departure hour</label><select id="hour"></select></div>
+</section>
+<section class="map" aria-label="Network map">
+<div id="legend"></div>
+<div id="diagram">
+<svg id="map" aria-hidden="true" viewBox="0 0 900 570"></svg>
+<div class="tools"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button></div>
+</div>
+</section>
+<section class="results" aria-label="Route options">
+<p id="comparison" role="status" hidden></p>
+<div class="row routes"><h2>Route alternatives</h2><button id="stops">View stops</button></div>
+<div id="options"></div>
+</section>
+<section class="dock" aria-label="Journey controls">
+<div id="hint">Select a station or play this trip<button id="hideHint" aria-label="Dismiss tip">×</button></div>
+<div class="player">
+<div class="playtext"><div class="row"><span id="phase"></span><b id="current">Preview journey</b></div><div class="row"><span id="rideCode" class="code"></span><small id="counter"></small></div>
+<progress id="progress" aria-label="Journey progress" value="0" max="1"></progress></div>
+<div class="transport">
+<button id="prev" aria-label="Previous stop" title="Previous stop"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M6 5V19 M18 5L9 12L18 19Z"/></svg></button>
+<button id="play" aria-label="Play journey" title="Play or pause · Left and right arrows step through stops"></button>
+<button id="next" aria-label="Next stop" title="Next stop"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M18 5V19 M6 5L15 12L6 19Z"/></svg></button>
+<button id="reset" aria-label="Restart journey" title="Restart journey · R with playback focus"></button>
+</div></div>
+<button class="action" id="pay">Review ride</button><p id="notice" role="status">Loading routes…</p>
+</section>
+</main>
+</div>
+<div id="overlay" hidden><section id="modal" role="dialog" aria-modal="true" aria-labelledby="heading"><div class="row"><h2 id="heading"></h2><button id="close" aria-label="Close"></button></div><div id="content"></div></section></div>
+<noscript>Open MetroMind in a browser with JavaScript enabled to plan a journey.</noscript>
+<script>/*DATA*/</script><script>/*APP*/</script></body></html>

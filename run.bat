@@ -1,14 +1,8 @@
 @echo off
-title MetroMind - Bengaluru Namma Metro
-echo ========================================================
-echo   Compiling and Launching MetroMind Transit Engine...
-echo ========================================================
-
-javac *.java
-if %ERRORLEVEL% equ 0 (
-    java Main %*
-) else (
-    echo [ERROR] Java compilation failed. Please verify JDK 11+ is installed.
-    pause
-)
-if "%1"=="" pause
+setlocal
+cd /d "%~dp0"
+chcp 65001 >nul
+javac --release 11 -encoding UTF-8 -d bin *.java
+if errorlevel 1 exit /b 1
+java -Dfile.encoding=UTF-8 -cp bin Main %*
+exit /b %errorlevel%

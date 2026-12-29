@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   - Bengaluru Namma Metro 63-Station Network Initializer
  *   - Visual Track Schematic Renderer (ASCII Terminal Graphics)
  *   - Analytical CSV & Text Receipt Exporter
- *   - Automated Verification Test Suite (10/10 Self-Tests)
+ *   - Automated Verification Test Suite (10 Self-Tests)
  *
  * Compilation & Execution:
  *   javac *.java
@@ -33,20 +33,30 @@ public class Main {
 
     private static final Scanner scanner = new Scanner(System.in);
     private static final MetroMindService service = new MetroMindService();
+    private static final TravelCard card = new TravelCard();
     private static JourneySummary lastJourney = null;
 
     public static void main(String[] args) {
         if (args.length > 0 && args[0].equalsIgnoreCase("--test")) {
-            runVerificationTests();
+            if (!runVerificationTests()) System.exit(1);
             return;
         }
+        try {
+            interactive();
+        } catch (NoSuchElementException end) {
+            if (scanner.hasNextLine()) throw end;
+            printExitMessage();
+        }
+    }
+
+    private static void interactive() {
 
         printWelcomeBanner();
 
         boolean running = true;
         while (running) {
             printMainMenu();
-            int choice = ConsoleUtils.readInt(scanner, "Select an option [1-8]: ", 1, 8);
+            int choice = ConsoleUtils.readInt(scanner, "Select an option [1-9]: ", 1, 9);
 
             switch (choice) {
                 case 1:
@@ -71,6 +81,9 @@ public class Main {
                     runVerificationTests();
                     ConsoleUtils.pressEnterToContinue(scanner);
                     break;
+                case 9:
+                    cardMenu();
+                    break;
                 case 8:
                     running = false;
                     printExitMessage();
@@ -79,30 +92,78 @@ public class Main {
         }
     }
 
+    private static void cardMenu() {
+        ConsoleUtils.printHeader("MetroMind   /   Travel card");
+        System.out.printf("Session balance   Rs %.2f     |     Demo only, resets on exit%n", card.balance() / 100.0);
+        System.out.println("[1] Compare & ride    [2] Add credit    [3] Nearby stations    [4] Back");
+        int choice = ConsoleUtils.readInt(scanner, "Choose [1-4]: ", 1, 4);
+        if (choice == 4) return;
+        if (choice == 2) {
+            card.topUp(ConsoleUtils.readInt(scanner, "Add rupees [1-5000]: ", 1, 5000));
+            System.out.printf("Available   Rs %.2f%n", card.balance() / 100.0);
+            return;
+        }
+        Station from = promptSelectStation("From: ");
+        if (from == null) return;
+        if (choice == 3) {
+            int limit = ConsoleUtils.readInt(scanner, "Maximum stops [1-100]: ", 1, 100);
+            Map<Station, Integer> nearby = Reachability.within(service.getGraph(), from, limit);
+            if (nearby.isEmpty()) System.out.println("No reachable neighbours. Check closures.");
+            nearby.forEach((station, hops) -> System.out.printf("%3d   %s%n", hops, station.getName()));
+            return;
+        }
+        Station to = promptSelectStation("To: ");
+        if (to == null) return;
+        if (from.equals(to)) {
+            System.out.println("Already there. No charge.");
+            return;
+        }
+        int hour = ConsoleUtils.readInt(scanner, "Departure hour [0-23]: ", 0, 23);
+        System.out.println("Rs 5 per stop after boarding. Save 10% outside 08-10 and 17-20.");
+        System.out.println("    Priority                     Stops   Changes     km     min      Rs");
+        List<RouteResult> options = new ArrayList<>();
+        for (RouteEngine.Criteria goal : RouteEngine.Criteria.values()) {
+            RouteResult route = service.getRouteEngine().findRoute(from, to, goal);
+            if (!route.isFound()) {
+                System.out.println("No route available. Check station and track closures.");
+                return;
+            }
+            options.add(route);
+            System.out.printf("[%d] %-28s %5d %9d %6.1f %7.1f %7.2f%n", options.size(),
+                    goal.getLabel(), route.getConnections().size(), route.getInterchangeCount(),
+                    route.getTotalDistanceKm(), route.getTotalTimeMinutes(), TravelCard.quote(route, hour) / 100.0);
+        }
+        int selected = ConsoleUtils.readInt(scanner, "View route [1-4, 0 cancels]: ", 0, options.size());
+        if (selected == 0) return;
+        RouteResult route = options.get(selected - 1);
+        for (RouteSegment leg : route.getSegments()) {
+            System.out.printf("%n  %s   /   %s -> %s%n", leg.getLine(),
+                    leg.getStartStation().getName(), leg.getEndStation().getName());
+        }
+        System.out.println();
+        route.getPath().forEach(station -> System.out.println(
+                (route.getInterchanges().contains(station) ? "  + Change at " : "  | ") + station.getName()));
+        System.out.printf("%nFare Rs %.2f    Balance Rs %.2f%n", TravelCard.quote(route, hour) / 100.0,
+                card.balance() / 100.0);
+        if (ConsoleUtils.readInt(scanner, "[1] Pay    [0] Cancel: ", 0, 1) == 1) {
+            System.out.println(card.pay(route, hour) ? "Ride confirmed." : "Insufficient credit. Ride refused.");
+            System.out.printf("Remaining balance   Rs %.2f%n", card.balance() / 100.0);
+        }
+    }
+
     private static void printWelcomeBanner() {
-        System.out.println("================================================================================");
-        System.out.println(" *           METROMIND: BENGALURU NAMMA METRO ROUTING & FARE ENGINE           *");
-        System.out.println(" *        Automated Best-Route Optimization & Terminal Graphical Maps         *");
-        System.out.println("================================================================================");
-        System.out.println(" Operational Network: 63 stations across 5 Namma Metro lines:");
-        System.out.println("   [Purple Line]  Challaghatta <-> Majestic <-> Whitefield (Kadugodi)");
-        System.out.println("   [Green Line]   Madavara (BIEC) <-> Yeshwanthpur <-> Majestic <-> Silk Institute");
-        System.out.println("   [Yellow Line]  RV Road <-> Jayadeva <-> Central Silk Board <-> Electronic City");
-        System.out.println("   [Pink Line]    Kalena Agrahara <-> MG Road <-> Cantonment <-> Nagawara");
-        System.out.println("   [Blue Line]    Central Silk Board <-> Marathahalli <-> KR Puram <-> KIAL Airport");
-        System.out.println(" Ready to navigate your commute.\n");
+        System.out.println("\n  METROMIND     /     Bengaluru     +     Java transit simulator");
+        System.out.printf("  %d stations   /   %d lines   /   Illustrative routes, times and fares%n",
+                service.getAllStations().size(), MetroLine.values().length);
     }
 
     private static void printMainMenu() {
-        ConsoleUtils.printHeader("MAIN NAVIGATION MENU");
-        System.out.println("  [1] Find Best Route & Visual Track Map (Graphical Schematic & Fare)");
-        System.out.println("  [2] Explore Transit Lines, Stations & Interchanges");
-        System.out.println("  [3] View Official BMRCL Fare Structure & Concession Slabs");
-        System.out.println("  [4] Network Operations Simulator (Maintenance, Station/Track Closure & Rerouting)");
-        System.out.println("  [5] View Recent Journey History");
-        System.out.println("  [6] Export Data (Receipts, Route CSV, Network CSV)");
-        System.out.println("  [7] Run Automated Verification Tests (10/10 Self-Tests)");
-        System.out.println("  [8] Exit");
+        ConsoleUtils.printHeader("Journey planner");
+        System.out.printf("  [9] Compare routes & ride          Travel card   Rs %.2f%n", card.balance() / 100.0);
+        System.out.println("  [1] Recommended route & map       [5] Journey history");
+        System.out.println("  [2] Lines & stations              [6] Export receipt or CSV");
+        System.out.println("  [3] Distance fares                [7] Run self-tests");
+        System.out.println("  [4] Closures & network editor     [8] Exit");
         ConsoleUtils.printDivider();
     }
 
@@ -282,7 +343,7 @@ public class Main {
     // FEATURE 3: FARE STRUCTURE & CONCESSION SLABS
     // =========================================================================
     private static void handleViewFareStructure() {
-        ConsoleUtils.printHeader("OFFICIAL BMRCL FARE COMPUTATION POLICY");
+        ConsoleUtils.printHeader("SIMULATED FARE COMPUTATION POLICY");
         FareEngine.Slab[] slabs = service.getFareEngine().getAllSlabs();
 
         System.out.println("1. DISTANCE SLABS & BASE PRICING:");
@@ -474,7 +535,7 @@ public class Main {
     // =========================================================================
     // FEATURE 7: AUTOMATED VERIFICATION SELF-TESTS (10/10)
     // =========================================================================
-    public static void runVerificationTests() {
+    public static boolean runVerificationTests() {
         System.out.println("\n==================================================");
         System.out.println("   METROMIND (NAMMA METRO) VERIFICATION SUITE     ");
         System.out.println("==================================================");
@@ -505,7 +566,7 @@ public class Main {
         if (whitefieldToMajestic.getRouteResult().isFound() && whitefieldToMajestic.getRouteResult().getInterchangeCount() == 0) {
             System.out.printf("PASSED (Distance: %.2f km, Stops: %d)\n",
                     whitefieldToMajestic.getRouteResult().getTotalDistanceKm(),
-                    whitefieldToMajestic.getRouteResult().getTotalStations());
+                    whitefieldToMajestic.getRouteResult().getConnections().size());
             passedTests++;
         } else {
             System.out.println("FAILED");
@@ -643,8 +704,9 @@ public class Main {
         System.out.println("==================================================");
 
         if (passedTests == totalTests) {
-            System.out.println(">>> ALL 10 TESTS PASSED! TRANSIT ENGINE FULLY VERIFIED! <<<");
+            System.out.println(">>> ALL 10 TESTS PASSED! <<<");
         }
+        return passedTests == totalTests;
     }
 
     private static Station promptSelectStation(String prompt) {
@@ -1072,7 +1134,7 @@ class MetroMindService {
     private final RouteEngine routeEngine;
     private final FareEngine fareEngine;
     private final List<JourneySummary> recentJourneys;
-    private final AtomicInteger journeyCounter;
+    private static final AtomicInteger journeyCounter = new AtomicInteger(1001);
 
     public MetroMindService() {
         this(NetworkDataInitializer.buildDefaultNetwork());
@@ -1083,7 +1145,6 @@ class MetroMindService {
         this.routeEngine = new RouteEngine(this.graph);
         this.fareEngine = new FareEngine();
         this.recentJourneys = new ArrayList<>();
-        this.journeyCounter = new AtomicInteger(1001);
     }
 
     public MetroGraph getGraph() { return graph; }
@@ -1272,7 +1333,7 @@ class AsciiRouteVisualizer {
         System.out.printf("  TOTAL COMMUTE : %.2f km  |  ~%.1f minutes  |  %d Stops  |  %d Line Transfers\n",
                 route.getTotalDistanceKm(),
                 route.getTotalTimeMinutes(),
-                route.getTotalStations(),
+                route.getConnections().size(),
                 route.getInterchangeCount());
     }
 
@@ -1302,20 +1363,20 @@ class FileExporter {
         RouteResult route = journey.getRouteResult();
         FareBreakdown fare = journey.getSelectedFare();
 
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filename))) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filename, java.nio.charset.StandardCharsets.UTF_8))) {
             writer.write("========================================================================\n");
             writer.write("                    METROMIND TRANSIT NAVIGATION TICKET                \n");
             writer.write("========================================================================\n");
-            writer.write(String.format("Ticket ID       : %s\n", journey.getJourneyId()));
-            writer.write(String.format("Issued At       : %s\n", journey.getFormattedTimestamp()));
-            writer.write(String.format("Origin          : %s\n", route.getOrigin().getName()));
-            writer.write(String.format("Destination     : %s\n", route.getDestination().getName()));
-            writer.write(String.format("Optimization    : %s\n", route.getOptimizationCriteria()));
+            writer.write(String.format(Locale.ROOT, "Ticket ID       : %s\n", journey.getJourneyId()));
+            writer.write(String.format(Locale.ROOT, "Issued At       : %s\n", journey.getFormattedTimestamp()));
+            writer.write(String.format(Locale.ROOT, "Origin          : %s\n", route.getOrigin().getName()));
+            writer.write(String.format(Locale.ROOT, "Destination     : %s\n", route.getDestination().getName()));
+            writer.write(String.format(Locale.ROOT, "Optimization    : %s\n", route.getOptimizationCriteria()));
             writer.write("------------------------------------------------------------------------\n");
-            writer.write(String.format("Total Stations  : %d stops\n", route.getTotalStations()));
-            writer.write(String.format("Total Distance  : %.2f km\n", route.getTotalDistanceKm()));
-            writer.write(String.format("Estimated Time  : %.1f minutes\n", route.getTotalTimeMinutes()));
-            writer.write(String.format("Interchanges    : %d line switches\n", route.getInterchangeCount()));
+            writer.write(String.format(Locale.ROOT, "Total Stations  : %d\n", route.getTotalStations()));
+            writer.write(String.format(Locale.ROOT, "Total Distance  : %.2f km\n", route.getTotalDistanceKm()));
+            writer.write(String.format(Locale.ROOT, "Estimated Time  : %.1f minutes\n", route.getTotalTimeMinutes()));
+            writer.write(String.format(Locale.ROOT, "Interchanges    : %d line switches\n", route.getInterchangeCount()));
             if (route.getInterchangeCount() > 0) {
                 writer.write("Transfer Points : ");
                 for (int i = 0; i < route.getInterchanges().size(); i++) {
@@ -1328,22 +1389,22 @@ class FileExporter {
             writer.write("JOURNEY ITINERARY SEGMENTS:\n");
             int segNum = 1;
             for (RouteSegment seg : route.getSegments()) {
-                writer.write(String.format("  [%d] Line: %-15s | From: %-20s -> To: %-20s\n",
+                writer.write(String.format(Locale.ROOT, "  [%d] Line: %-15s | From: %-20s -> To: %-20s\n",
                         segNum++, seg.getLine().getDisplayName(), seg.getStartStation().getName(), seg.getEndStation().getName()));
-                writer.write(String.format("      Stops: %-2d | Distance: %-6.2f km | Time: %-5.1f min\n",
+                writer.write(String.format(Locale.ROOT, "      Stops: %-2d | Distance: %-6.2f km | Time: %-5.1f min\n",
                         seg.getStationCount(), seg.getDistanceKm(), seg.getTimeMinutes()));
             }
             writer.write("------------------------------------------------------------------------\n");
             writer.write("FARE COMPUTATION AUDIT:\n");
-            writer.write(String.format("Ticket Category : %s\n", fare.getTicketType().getTitle()));
-            writer.write(String.format("Distance Slab   : %s\n", fare.getSlabName()));
-            writer.write(String.format("Base Fare       : ₹%.2f\n", fare.getBaseFare()));
+            writer.write(String.format(Locale.ROOT, "Ticket Category : %s\n", fare.getTicketType().getTitle()));
+            writer.write(String.format(Locale.ROOT, "Distance Slab   : %s\n", fare.getSlabName()));
+            writer.write(String.format(Locale.ROOT, "Base Fare       : ₹%.2f\n", fare.getBaseFare()));
             if (fare.getAirportSurcharge() > 0) {
-                writer.write(String.format("Airport Surcharge: ₹%.2f\n", fare.getAirportSurcharge()));
+                writer.write(String.format(Locale.ROOT, "Airport Surcharge: ₹%.2f\n", fare.getAirportSurcharge()));
             }
-            writer.write(String.format("Concession/Disc : -₹%.2f (%.0f%%)\n",
+            writer.write(String.format(Locale.ROOT, "Concession/Disc : -₹%.2f (%.0f%%)\n",
                     fare.getDiscountAmount(), fare.getTicketType().getDiscountPercentage()));
-            writer.write(String.format("TOTAL PAYABLE   : ₹%.2f\n", fare.getFinalFare()));
+            writer.write(String.format(Locale.ROOT, "TOTAL PAYABLE   : ₹%.2f\n", fare.getFinalFare()));
             writer.write("========================================================================\n");
             writer.write("           Thank you for choosing MetroMind Rapid Transit!              \n");
             writer.write("========================================================================\n");
@@ -1351,27 +1412,31 @@ class FileExporter {
         return filename;
     }
 
+    private static String csvText(String value) {
+        return value.replace("\"", "\"\"");
+    }
+
     public static String exportRouteToCsv(JourneySummary journey) throws IOException {
         String filename = EXPORT_DIR + File.separator + "route_" + journey.getJourneyId() + ".csv";
         RouteResult route = journey.getRouteResult();
 
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filename))) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filename, java.nio.charset.StandardCharsets.UTF_8))) {
             writer.write("StepNumber,StationName,Line,InterchangeStatus,DistanceKmFromPrevious,TimeMinFromPrevious\n");
             List<Station> path = route.getPath();
             List<Connection> connections = route.getConnections();
 
             if (!path.isEmpty()) {
-                writer.write(String.format("1,\"%s\",%s,%s,0.00,0.0\n",
-                        path.get(0).getName(),
+                writer.write(String.format(Locale.ROOT, "1,\"%s\",%s,%s,0.00,0.0\n",
+                        csvText(path.get(0).getName()),
                         connections.isEmpty() ? "None" : connections.get(0).getLine().getDisplayName(),
                         path.get(0).isInterchange() ? "YES" : "NO"));
 
                 for (int i = 0; i < connections.size(); i++) {
                     Connection c = connections.get(i);
                     Station st = c.getTo();
-                    writer.write(String.format("%d,\"%s\",\"%s\",%s,%.2f,%.1f\n",
+                    writer.write(String.format(Locale.ROOT, "%d,\"%s\",\"%s\",%s,%.2f,%.1f\n",
                             i + 2,
-                            st.getName(),
+                            csvText(st.getName()),
                             c.getLine().getDisplayName(),
                             st.isInterchange() ? "YES" : "NO",
                             c.getDistanceKm(),
@@ -1386,12 +1451,12 @@ class FileExporter {
         String filename = EXPORT_DIR + File.separator + "metro_network_stations.csv";
         Collection<Station> stations = graph.getAllStations();
 
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filename))) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filename, java.nio.charset.StandardCharsets.UTF_8))) {
             writer.write("StationID,StationName,Lines,IsInterchange,IsActive\n");
             for (Station s : stations) {
-                writer.write(String.format("\"%s\",\"%s\",\"%s\",%s,%s\n",
-                        s.getId(),
-                        s.getName(),
+                writer.write(String.format(Locale.ROOT, "\"%s\",\"%s\",\"%s\",%s,%s\n",
+                        csvText(s.getId()),
+                        csvText(s.getName()),
                         s.getLinesString(),
                         s.isInterchange() ? "YES" : "NO",
                         s.isActive() ? "ACTIVE" : "MAINTENANCE"));
@@ -1422,7 +1487,7 @@ class ConsoleUtils {
         while (true) {
             System.out.print(prompt);
             if (!scanner.hasNextLine()) {
-                return min;
+                throw new NoSuchElementException();
             }
             String input = scanner.nextLine().trim();
             try {
@@ -1441,7 +1506,7 @@ class ConsoleUtils {
         while (true) {
             System.out.print(prompt);
             if (!scanner.hasNextLine()) {
-                return min;
+                throw new NoSuchElementException();
             }
             String input = scanner.nextLine().trim();
             try {
@@ -1460,7 +1525,7 @@ class ConsoleUtils {
         while (true) {
             System.out.print(prompt);
             if (!scanner.hasNextLine()) {
-                return "";
+                throw new NoSuchElementException();
             }
             String line = scanner.nextLine().trim();
             if (!line.isEmpty()) {
