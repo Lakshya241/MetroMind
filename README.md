@@ -4,11 +4,18 @@
 
 > Educational simulation. The 63 stations and five corridors form a hand-built model. Connections, times, fares and concessions are illustrative. Check with the operator before travelling.
 
-## Desktop planner
+## Desktop and mobile planner
 
-![MetroMind desktop showing the two route options and an animated journey paused at Jayadeva](docs/desktop.png)
+![MetroMind showing Banashankari to Indiranagar in the JavaFX window](docs/desktop.png)
 
-On **Windows x64 with JDK 17**, double-click **[desktop.bat](desktop.bat)**. The first launch downloads three OpenJFX 17.0.14 modules from Maven Central and verifies their SHA-256 hashes. Later runs use the cache in `bin/fx`. No system-wide JavaFX installation is required.
+On **Windows x64 with JDK 17**, double-click **[desktop.bat](desktop.bat)**. The first launch downloads five OpenJFX 17.0.14 modules from Maven Central and verifies their SHA-256 hashes. Later runs use the cache in `bin/fx`. No system-wide JavaFX installation is required.
+
+**Phone, tablet or another desktop OS** · The Windows launcher also creates a standalone `bin/MetroMind.html`. Copy it to a device and open it in a browser that supports local JavaScript. Some file preview apps block scripts. To build only this file on any JDK 17 machine, run the following from the project directory.
+
+```sh
+javac --release 17 -encoding UTF-8 -d bin *.java desktop/PlannerBundle.java
+java -cp bin PlannerBundle
+```
 
 1. Click either station name to search, or select a dot on the map. Drag to pan, scroll to zoom and use **Fit** to recenter.
 2. Set the departure hour. Each card groups priorities that return the same itinerary. Select a card to highlight the route, then **View stops** for the line-by-line itinerary.
@@ -17,7 +24,7 @@ On **Windows x64 with JDK 17**, double-click **[desktop.bat](desktop.bat)**. The
 
 The schematic uses manually arranged coordinates and connections from the shared Java graph. Search and the stop list include all stations even when the map hides labels to avoid overlap.
 
-Run `desktop.bat --check` on a graphical Windows session to exercise routing, search, playback and payment controls. It writes JavaFX scene snapshots under `bin/`.
+Run `desktop.bat --check` on a graphical Windows session to exercise routing, search, playback and payment controls. It writes a JavaFX scene snapshot under `bin/`. See [design and screen review](docs/design.md), [mobile preview](docs/mobile.png) and [Stitch prompts](docs/stitch-prompts.md).
 
 ## Console demo
 
@@ -56,7 +63,10 @@ A stop is a station reached after boarding. Card mode charges ₹5 per stop, dis
 
 ```mermaid
 flowchart LR
-  UI[Main · console] --> S[MetroMindService]
+    D[JavaFX WebView or portable browser] --> BUNDLE[Offline planner bundle]
+    BUNDLE --> R
+    BUNDLE --> C
+    UI[Main · console] --> S[MetroMindService]
   UI --> C[TravelCard · paise]
   UI --> B[Reachability · BFS]
   S --> R[RouteEngine · Dijkstra]
@@ -67,7 +77,7 @@ flowchart LR
   N[NetworkDataInitializer] --> G
 ```
 
-The console uses the Java standard library. The optional desktop client in `desktop/` calls the same route engine and card model using JavaFX controls, a canvas and a timeline. Neither client needs a database or API key. [Algorithms, source map and research](EXPLANATION.md)
+The console uses the Java standard library. The optional planner in `desktop/` builds the route choices and fare quotes in Java, then packages them with HTML, CSS, SVG and JavaScript. The browser and JavaFX WebView handle playback and simulated debits locally. Rebuild after network changes. Neither client needs a database or API key. [Algorithms, source map and research](EXPLANATION.md)
 
 ## Verify
 
