@@ -22,6 +22,8 @@ java -cp bin PlannerBundle
 3. Press play for a free preview. Pause at a transfer or restart the animation. Playback is accelerated, independent of the estimated travel time.
 4. Choose **Review ride**, add demo credit and confirm the fare. Credit stays in the current window only. [See the travel card](docs/travel-card.png).
 
+**Keyboard demo** — Search for `PL06` and press Enter to open Majestic in the [station directory](docs/stations.png). Return to the filtered results or set an endpoint. With a route focused, press **1** or **2** to compare the first two options. Use **←** and **→** on Play to move one stop at a time, **R** within the playback controls to restart, and **Esc** to dismiss dialogs. [See the stop list](docs/stops.png) or [preview a transfer](docs/transfer.png).
+
 The schematic uses manually arranged coordinates and connections from the shared Java graph. Search and the stop list include all stations even when the map hides labels to avoid overlap.
 
 Run `desktop.bat --check` on a graphical Windows session to exercise routing, search, playback and payment controls. It writes a JavaFX scene snapshot under `bin/`. See [design and screen review](docs/design.md), [mobile preview](docs/mobile.png) and [Stitch prompts](docs/stitch-prompts.md).

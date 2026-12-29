@@ -33,3 +33,14 @@ The generated sample used abbreviated topology and conflicting station codes. Me
 Typography uses Latin WOFF2 files from Fontsource via npm. Libre Franklin 700 and Source Sans 3 400/600/700 use package version 6.0.1. Source Code Pro 500 uses 6.0.2. All three families are distributed under SIL OFL 1.1. Copyright and licence notices live beside the fonts in desktop/fonts and are embedded in the generated document. Segoe UI and Consolas provide offline fallbacks, including for unsupported glyphs.
 
 The desktop check captures the loading screen, a simulated startup failure and the running planner. The screen suite also checks projected balance, selection by keyboard, focus restoration, changing the hour and the theme switch. It exercises unavailable routes using a test fixture. No real outage or payment is involved.
+
+## Stitch screen pass
+
+Nine screen prompts produced state studies for startup, planning, endpoint search, the directory, stops, playback, the card, ride review and payment outcomes. The three follow-ups covered keyboard flow, shared components and responsive layouts. These states stay in one planner so opening a sheet never discards the trip.
+
+- The directory counts each station once per line. Interchanges appear on multiple lines. Back restores the filter, query and selected row.
+- Open a leg to inspect intermediate stations. Its boarding and transfer points remain visible when collapsed. Playback can step one stop at a time.
+- Switching hours keeps the chosen itinerary. Review shows the price per stop, the pricing rule and the projected balance. An unsuccessful debit preserves credit. A successful debit returns focus to playback.
+- Shortcuts are scoped to route or playback controls so typing a station code cannot accidentally restart a trip. At normal map zoom a vertical swipe scrolls the page. Zoom in to pan the schematic and use Fit to reset it.
+
+The first pass showed an extra rail beside the stop strip, an uneven line-filter row and a map label crossing the Pink Line. The revised layout uses one connected strip, two rows of filters and a label below Central Silk Board. The browser suite checks five widths in both themes. A browser viewport is only a proxy for a physical phone.
