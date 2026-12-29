@@ -1,70 +1,43 @@
 import java.awt.image.BufferedImage;
 import java.io.File;
 import javax.imageio.ImageIO;
-import javafx.application.Application;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
-import javafx.scene.control.Button;
-import javafx.stage.Stage;
+import javafx.scene.web.WebView;
 import javafx.util.Duration;
 
-/** Run on a graphical desktop with desktop.bat --check. */
-public class DesktopCheck extends Application {
-    private MetroDesktop app;
-    private void click(String title) {
-        Button target = app.root.lookupAll(".button").stream().filter(Button.class::isInstance)
-                .map(Button.class::cast).filter(b->b.getText().startsWith(title) && !b.isDisabled())
-                .findFirst().orElseThrow(()->new AssertionError(title));
-        target.fire();
-    }
-    private void snapshot(String name) throws Exception {
-        var image = app.root.snapshot(null,null);
-        int w = (int)image.getWidth(), h = (int)image.getHeight();
-        BufferedImage png = new BufferedImage(w,h,BufferedImage.TYPE_INT_RGB);
-        for (int y=0;y<h;y++) for(int x=0;x<w;x++) png.setRGB(x,y,image.getPixelReader().getArgb(x,y));
-        ImageIO.write(png,"png",new File("bin/"+name+".png"));
-    }
-    private static void check(boolean value) {
-        if (!value) throw new AssertionError();
-    }
-    @Override public void start(Stage stage) {
-        app = new MetroDesktop();
-        app.start(stage);
-        Platform.runLater(()->{
+/** Smoke test the same local page under JavaFX WebKit. */
+final class DesktopCheck {
+    static void run(WebView view) {
+        PauseTransition delay=new PauseTransition(Duration.millis(700));
+        delay.setOnFinished(event->{
             try {
-                check(app.options.getChildren().size()==2);
-                snapshot("planner");
-                app.pay.fire();
-                click("Pay ");
-                check(app.card.balance()==0 && app.root.getChildren().size()==2);
-                click("+ ₹100");
-                snapshot("wallet");
-                click("Pay ");
-                check(app.card.balance()==6400);
-                app.timeline.jumpTo(Duration.seconds(4));
-                app.play.fire();
-                snapshot("playing");
-                ((Button)app.options.getChildren().get(1)).fire();
-                check(app.timeline==null && app.selected.getConnections().size()==10);
-                app.hour.setValue(8);
-                check(app.pay.getText().contains("40"));
-                click("⇅");
-                check(app.from.getName().equals("Indiranagar"));
-                click("View stops");
-                check(app.root.getChildren().size()==2);
-                click("×");
-                ((Button)app.root.lookup(".field")).fire();
-                var search = (javafx.scene.control.TextField)app.root.lookup(".text-field");
-                search.setText("majestic");
-                click("Select station");
-                check(app.from.getId().equals("PL06"));
-                app.map.zoom(1.5);
-                app.map.zoom(0);
-                System.out.println("PASS: desktop routing, card refusal/debit, playback, changes, peak pricing and stops");
+                var engine=view.getEngine();
+                var image=view.snapshot(null,null);
+                int w=(int)image.getWidth(), h=(int)image.getHeight();
+                BufferedImage png=new BufferedImage(w,h,BufferedImage.TYPE_INT_RGB);
+                for(int y=0;y<h;y++) for(int x=0;x<w;x++) png.setRGB(x,y,image.getPixelReader().getArgb(x,y));
+                ImageIO.write(png,"png",new File("bin/javafx.png"));
+                String[] checks={
+                    "document.querySelectorAll('.route').length===2 && trips.length===3969",
+                    "$('pay').click(); $('confirm').click(); balance===0 && $('feedback').textContent.includes('refused')",
+                    "document.querySelector('[data-add=\"100\"]').click(); $('confirm').click(); balance===6400",
+                    "$('reset').click(); $('play').click(); frame>0",
+                    "$('options').lastChild.click(); !frame && route.lines.length===10",
+                    "$('hour').value='8'; $('hour').onchange(); fare(route)===4000",
+                    "$('swap').click(); label(from)==='Indiranagar'",
+                    "$('stops').click(); document.querySelectorAll('.stop').length===9",
+                    "$('close').click(); $('from').click(); $('query').value='majestic'; $('query').oninput(); $('found').firstChild.click(); label(from)==='Majestic'",
+                    "$('theme').click(); $('plus').click(); zoom>1"
+                };
+                for (String test:checks) if (!Boolean.TRUE.equals(engine.executeScript(test))) throw new AssertionError(test);
+                System.out.println("PASS: "+checks.length+" JavaFX journey checks");
                 Platform.exit();
             } catch(Throwable error) {
                 error.printStackTrace();
                 System.exit(1);
             }
         });
+        delay.play();
     }
 }
