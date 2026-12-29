@@ -1,12 +1,33 @@
 # MetroMind
 
-**Would you take two extra stops to save three minutes?** Compare journeys across Bengaluru in a JavaFX desktop planner, or experiment with closures and exports in the Java console.
+**Bengaluru journey planner** · JavaFX desktop · Offline browser · Java console
+
+[Run the planner](#desktop-and-mobile-planner)  /  [Console demo](#console-demo)  /  [Architecture](#architecture)  /  [Verification](#verify)
+
+## Would you take two extra stops to save three minutes?
+
+**Banashankari → Indiranagar · 10:00**  
+The green-to-purple route through Majestic takes two extra stops but skips two transfers. Watch the map switch from the cheapest card fare to the fastest journey.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/desktop.png">
+  <img src="docs/journey.gif" alt="MetroMind switches from the eight-stop route to the faster ten-stop journey through Majestic and follows the train to Indiranagar." width="100%">
+</picture>
+
+| Route | Changes | Distance | Time | Card fare |
+| --- | ---: | ---: | ---: | ---: |
+| 8 stops via RV Road, Jayadeva and MG Road | 3 | 15.3 km | 34.5 min | **₹36** |
+| 10 stops via Majestic | **1** | 17.2 km | **31.5 min** | ₹45 |
+
+[Static desktop view](docs/desktop.png) · [Dark mode](docs/mobile.png) · [Transfer preview](docs/transfer.png)
 
 > Educational simulation. The 63 stations and five corridors form a hand-built model. Connections, times, fares and concessions are illustrative. Check with the operator before travelling.
 
 ## Desktop and mobile planner
 
-![MetroMind showing Banashankari to Indiranagar in the JavaFX window](docs/desktop.png)
+| Find a station | Follow each line | Check the fare |
+| :---: | :---: | :---: |
+| ![Filter stations by line](docs/stations.png) | ![Journey stops with transfer stations](docs/stops.png) | ![Balance and projected debit](docs/travel-card.png) |
 
 On **Windows x64 with JDK 17**, double-click **[desktop.bat](desktop.bat)**. The first launch downloads five OpenJFX 17.0.14 modules from Maven Central and verifies their SHA-256 hashes. Later runs use the cache in `bin/fx`. No system-wide JavaFX installation is required.
 
