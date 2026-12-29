@@ -7,3 +7,19 @@ The reference is a station diagram beside a ticket counter. Give the map the wid
 - **Geometry.** Work in 8 px increments with 4 px for small gaps. Use ruled lists, square-ended signage, round station marks, and a double ring for interchanges. The mark follows the path of an M between stops. Draw icons with consistent two-unit strokes.
 - **Voice.** Name a destination or action directly. Explain consequences before debit. Say what failed and how to recover. Always identify the simulation.
 - **Interaction.** Show the selected journey immediately. Use deliberate play, pause and restart controls. Respect reduced motion. Keep station search, route selection and every payment step available from the keyboard. At narrow widths place the map between the station controls and the route list.
+
+## Review procedure
+
+Run `desktop.bat --check` on Windows with JDK 17. For an independent portable build, compile `javac --release 17 -encoding UTF-8 -d bin *.java desktop/PlannerBundle.java` then run `java -cp bin PlannerBundle`. Open the generated `bin/MetroMind.html` in a JavaScript-capable browser.
+
+With Chrome installed, run these PowerShell commands to capture the planner and dialogs at 320, 390, 768 and 1440 pixels in both themes.
+
+```powershell
+npm.cmd install --prefix bin/audit --ignore-scripts axe-core playwright
+$env:NODE_PATH="$PWD/bin/audit/node_modules"
+node tests/screens.cjs
+```
+
+The suite checks page overflow at all four widths and runs axe-core WCAG 2.1 A/AA rules at 390 and 1440. It deliberately removes an itinerary in memory to test the no-route state. Browser screenshots live in bin/review. These checks do not certify accessibility or replace assistive technology and physical device testing.
+
+The first review found conflicting accessible names on station buttons, unreadable station labels on narrow maps, excessive blank space in empty search and no keyboard path into station details. The revised UI uses visible button text, a smaller set of map labels, compact empty results and a keyboard-accessible directory. A keyboard test exposed Enter triggering the next dialog's close action, so search consumes the selection key.

@@ -288,7 +288,11 @@ function search(start) {
         $('found').scrollTop=0;
     }
     $('query').oninput=filter;
-    $('query').onkeydown=e=>{if(e.key==='Enter' && $('found').firstChild) $('found').firstChild.click();};
+    $('query').onkeydown=e=>{
+        if(e.key!=='Enter') return;
+        e.preventDefault();
+        if($('found').firstChild) $('found').firstChild.click();
+    };
     filter();
     $('query').focus();
 }
