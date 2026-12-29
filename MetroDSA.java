@@ -535,22 +535,22 @@ class MetroGraph implements Serializable {
 // PRIORITY QUEUE STATE NODE (FOR DIJKSTRA)
 // ============================================================================
 
-class PathNode implements Comparable<PathNode> {
+class PathNode {
     private final Station station;
     private final MetroLine currentLine;
-    private final double cost;
+    private final int stops;
     private final double distanceKm;
     private final double timeMinutes;
     private final int transfers;
     private final PathNode previous;
     private final Connection connectionUsed;
 
-    public PathNode(Station station, MetroLine currentLine, double cost,
+    public PathNode(Station station, MetroLine currentLine,
                     double distanceKm, double timeMinutes, int transfers,
                     PathNode previous, Connection connectionUsed) {
         this.station = station;
         this.currentLine = currentLine;
-        this.cost = cost;
+        this.stops = previous == null ? 0 : previous.stops + 1;
         this.distanceKm = distanceKm;
         this.timeMinutes = timeMinutes;
         this.transfers = transfers;
@@ -566,8 +566,8 @@ class PathNode implements Comparable<PathNode> {
         return currentLine;
     }
 
-    public double getCost() {
-        return cost;
+    public int getStops() {
+        return stops;
     }
 
     public double getDistanceKm() {
@@ -590,10 +590,7 @@ class PathNode implements Comparable<PathNode> {
         return connectionUsed;
     }
 
-    @Override
-    public int compareTo(PathNode o) {
-        return Double.compare(this.cost, o.cost);
-    }
+
 }
 
 // ============================================================================
@@ -608,6 +605,7 @@ class RouteEngine {
     }
 
     public enum Criteria {
+        FEWEST_STOPS("Fewest stops"),
         SHORTEST_DISTANCE("Shortest Distance"),
         FASTEST_TIME("Fastest Travel Time"),
         FEWEST_INTERCHANGES("Fewest Line Interchanges");
@@ -632,16 +630,7 @@ class RouteEngine {
                     Collections.emptyList(), Collections.emptyList(), 0.0, 0.0, criteria.getLabel());
         }
 
-        switch (criteria) {
-            case SHORTEST_DISTANCE:
-                return dijkstraDistance(origin, destination);
-            case FASTEST_TIME:
-                return dijkstraTime(origin, destination);
-            case FEWEST_INTERCHANGES:
-                return dijkstraFewestInterchanges(origin, destination);
-            default:
-                return dijkstraDistance(origin, destination);
-        }
+        return search(origin, destination, criteria);
     }
 
     /**
@@ -687,179 +676,57 @@ class RouteEngine {
         return r.getTotalTimeMinutes() + (r.getInterchangeCount() * 7.0) + (r.getTotalDistanceKm() * 0.15);
     }
 
-    /**
-     * Dijkstra's Algorithm for Shortest Physical Distance (km).
-     * Time Complexity: O((V + E) log V)
-     */
-    private RouteResult dijkstraDistance(Station origin, Station destination) {
-        PriorityQueue<PathNode> pq = new PriorityQueue<>();
-        Map<Station, Double> minCost = new HashMap<>();
-
-        pq.add(new PathNode(origin, null, 0.0, 0.0, 0.0, 0, null, null));
-        minCost.put(origin, 0.0);
-
-        PathNode targetNode = null;
-
-        while (!pq.isEmpty()) {
-            PathNode current = pq.poll();
-            Station u = current.getStation();
-
-            if (current.getCost() > minCost.getOrDefault(u, Double.MAX_VALUE)) {
-                continue;
-            }
-
-            if (u.equals(destination)) {
-                targetNode = current;
+    // Each arrival line has a distinct onward transfer cost. Compare tuples
+    // directly so no distance can outweigh even one transfer in transfer mode.
+    private RouteResult search(Station origin, Station destination, Criteria criteria) {
+        Comparator<PathNode> order;
+        switch (criteria) {
+            case FEWEST_INTERCHANGES:
+                order = Comparator.comparingInt(PathNode::getTransfers)
+                        .thenComparingDouble(PathNode::getDistanceKm);
                 break;
-            }
-
-            for (Connection edge : graph.getConnections(u)) {
-                if (!edge.isOperational()) continue;
-                Station v = edge.getTo();
-
-                double newDistance = current.getDistanceKm() + edge.getDistanceKm();
-                double newTime = current.getTimeMinutes() + edge.getTimeMinutes();
-
-                int newTransfers = current.getTransfers();
-                if (current.getCurrentLine() != null && current.getCurrentLine() != edge.getLine()) {
-                    newTime += edge.getLine().getTransferPenaltyMinutes();
-                    newTransfers++;
-                }
-
-                double cost = newDistance;
-
-                if (cost < minCost.getOrDefault(v, Double.MAX_VALUE)) {
-                    minCost.put(v, cost);
-                    pq.add(new PathNode(v, edge.getLine(), cost, newDistance, newTime, newTransfers, current, edge));
-                }
-            }
-        }
-
-        if (targetNode == null) {
-            return RouteResult.notFound(origin, destination, Criteria.SHORTEST_DISTANCE.getLabel());
-        }
-
-        return reconstructRoute(origin, destination, targetNode, Criteria.SHORTEST_DISTANCE.getLabel());
-    }
-
-    /**
-     * State-Expanded Dijkstra's Algorithm for Fastest Travel Time (minutes).
-     * Expanded State: (Station, MetroLine) to accurately model transfer delays.
-     * Time Complexity: O((V * L + E) log (V * L)) where L <= 5 lines.
-     */
-    private RouteResult dijkstraTime(Station origin, Station destination) {
-        PriorityQueue<PathNode> pq = new PriorityQueue<>();
-        Map<String, Double> minCost = new HashMap<>();
-
-        pq.add(new PathNode(origin, null, 0.0, 0.0, 0.0, 0, null, null));
-        minCost.put(origin.getName() + ":START", 0.0);
-
-        PathNode targetNode = null;
-
-        while (!pq.isEmpty()) {
-            PathNode current = pq.poll();
-            Station u = current.getStation();
-
-            if (u.equals(destination)) {
-                targetNode = current;
+            case FASTEST_TIME:
+                order = Comparator.comparingDouble(PathNode::getTimeMinutes);
                 break;
-            }
-
-            String stateKey = u.getName() + ":" + (current.getCurrentLine() != null ? current.getCurrentLine().name() : "START");
-            if (current.getCost() > minCost.getOrDefault(stateKey, Double.MAX_VALUE)) {
-                continue;
-            }
-
-            for (Connection edge : graph.getConnections(u)) {
-                if (!edge.isOperational()) continue;
-                Station v = edge.getTo();
-
-                double transferDelay = 0.0;
-                int newTransfers = current.getTransfers();
-                if (current.getCurrentLine() != null && current.getCurrentLine() != edge.getLine()) {
-                    transferDelay = edge.getLine().getTransferPenaltyMinutes();
-                    newTransfers++;
-                }
-
-                double newTime = current.getTimeMinutes() + edge.getTimeMinutes() + transferDelay;
-                double newDistance = current.getDistanceKm() + edge.getDistanceKm();
-                double cost = newTime;
-
-                String nextStateKey = v.getName() + ":" + edge.getLine().name();
-
-                if (cost < minCost.getOrDefault(nextStateKey, Double.MAX_VALUE)) {
-                    minCost.put(nextStateKey, cost);
-                    pq.add(new PathNode(v, edge.getLine(), cost, newDistance, newTime, newTransfers, current, edge));
-                }
-            }
-        }
-
-        if (targetNode == null) {
-            return RouteResult.notFound(origin, destination, Criteria.FASTEST_TIME.getLabel());
-        }
-
-        return reconstructRoute(origin, destination, targetNode, Criteria.FASTEST_TIME.getLabel());
-    }
-
-    /**
-     * Lexicographically Optimized Dijkstra for Fewest Line Interchanges.
-     * Cost Function: (Transfers * 10,000) + DistanceKm
-     */
-    private RouteResult dijkstraFewestInterchanges(Station origin, Station destination) {
-        PriorityQueue<PathNode> pq = new PriorityQueue<>();
-        Map<String, Double> minCost = new HashMap<>();
-
-        pq.add(new PathNode(origin, null, 0.0, 0.0, 0.0, 0, null, null));
-        minCost.put(origin.getName() + ":START", 0.0);
-
-        PathNode targetNode = null;
-
-        while (!pq.isEmpty()) {
-            PathNode current = pq.poll();
-            Station u = current.getStation();
-
-            if (u.equals(destination)) {
-                targetNode = current;
+            case FEWEST_STOPS:
+                order = Comparator.comparingInt(PathNode::getStops);
                 break;
+            default:
+                order = Comparator.comparingDouble(PathNode::getDistanceKm);
+        }
+        order = order.thenComparingDouble(PathNode::getTimeMinutes)
+                     .thenComparingInt(PathNode::getTransfers);
+        PriorityQueue<PathNode> queue = new PriorityQueue<>(order);
+        Map<Station, Map<MetroLine, PathNode>> best = new HashMap<>();
+        PathNode start = new PathNode(origin, null, 0, 0, 0, null, null);
+        best.computeIfAbsent(origin, key -> new HashMap<>()).put(null, start);
+        queue.add(start);
+        while (!queue.isEmpty()) {
+            PathNode node = queue.remove();
+            Station at = node.getStation();
+            if (best.get(at).get(node.getCurrentLine()) != node) continue;
+            if (at.equals(destination)) {
+                return reconstructRoute(origin, destination, node, criteria.getLabel());
             }
-
-            String stateKey = u.getName() + ":" + (current.getCurrentLine() != null ? current.getCurrentLine().name() : "START");
-            if (current.getCost() > minCost.getOrDefault(stateKey, Double.MAX_VALUE)) {
-                continue;
-            }
-
-            for (Connection edge : graph.getConnections(u)) {
+            for (Connection edge : graph.getConnections(at)) {
                 if (!edge.isOperational()) continue;
-                Station v = edge.getTo();
-
-                int addedTransfer = 0;
-                double transferDelay = 0.0;
-                if (current.getCurrentLine() != null && current.getCurrentLine() != edge.getLine()) {
-                    addedTransfer = 1;
-                    transferDelay = edge.getLine().getTransferPenaltyMinutes();
-                }
-
-                int newTransfers = current.getTransfers() + addedTransfer;
-                double newDistance = current.getDistanceKm() + edge.getDistanceKm();
-                double newTime = current.getTimeMinutes() + edge.getTimeMinutes() + transferDelay;
-
-                // Transfers weighted 10,000x over distance
-                double cost = (newTransfers * 10000.0) + newDistance;
-
-                String nextStateKey = v.getName() + ":" + edge.getLine().name();
-
-                if (cost < minCost.getOrDefault(nextStateKey, Double.MAX_VALUE)) {
-                    minCost.put(nextStateKey, cost);
-                    pq.add(new PathNode(v, edge.getLine(), cost, newDistance, newTime, newTransfers, current, edge));
+                MetroLine line = edge.getLine();
+                boolean change = node.getCurrentLine() != null && node.getCurrentLine() != line;
+                PathNode next = new PathNode(edge.getTo(), line,
+                        node.getDistanceKm() + edge.getDistanceKm(),
+                        node.getTimeMinutes() + edge.getTimeMinutes()
+                                + (change ? line.getTransferPenaltyMinutes() : 0),
+                        node.getTransfers() + (change ? 1 : 0), node, edge);
+                Map<MetroLine, PathNode> arrivals =
+                        best.computeIfAbsent(edge.getTo(), key -> new HashMap<>());
+                PathNode prior = arrivals.get(line);
+                if (prior == null || order.compare(next, prior) < 0) {
+                    arrivals.put(line, next);
+                    queue.add(next);
                 }
             }
         }
-
-        if (targetNode == null) {
-            return RouteResult.notFound(origin, destination, Criteria.FEWEST_INTERCHANGES.getLabel());
-        }
-
-        return reconstructRoute(origin, destination, targetNode, Criteria.FEWEST_INTERCHANGES.getLabel());
+        return RouteResult.notFound(origin, destination, criteria.getLabel());
     }
 
     private RouteResult reconstructRoute(Station origin, Station destination, PathNode targetNode, String criteriaLabel) {
