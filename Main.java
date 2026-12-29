@@ -33,6 +33,7 @@ public class Main {
 
     private static final Scanner scanner = new Scanner(System.in);
     private static final MetroMindService service = new MetroMindService();
+    private static final TravelCard card = new TravelCard();
     private static JourneySummary lastJourney = null;
 
     public static void main(String[] args) {
@@ -55,7 +56,7 @@ public class Main {
         boolean running = true;
         while (running) {
             printMainMenu();
-            int choice = ConsoleUtils.readInt(scanner, "Select an option [1-8]: ", 1, 8);
+            int choice = ConsoleUtils.readInt(scanner, "Select an option [1-9]: ", 1, 9);
 
             switch (choice) {
                 case 1:
@@ -80,11 +81,73 @@ public class Main {
                     runVerificationTests();
                     ConsoleUtils.pressEnterToContinue(scanner);
                     break;
+                case 9:
+                    cardMenu();
+                    break;
                 case 8:
                     running = false;
                     printExitMessage();
                     break;
             }
+        }
+    }
+
+    private static void cardMenu() {
+        ConsoleUtils.printHeader("MetroMind   /   Travel card");
+        System.out.printf("Session balance   Rs %.2f     |     Demo only, resets on exit%n", card.balance() / 100.0);
+        System.out.println("[1] Compare & ride    [2] Add credit    [3] Nearby stations    [4] Back");
+        int choice = ConsoleUtils.readInt(scanner, "Choose [1-4]: ", 1, 4);
+        if (choice == 4) return;
+        if (choice == 2) {
+            card.topUp(ConsoleUtils.readInt(scanner, "Add rupees [1-5000]: ", 1, 5000));
+            System.out.printf("Available   Rs %.2f%n", card.balance() / 100.0);
+            return;
+        }
+        Station from = promptSelectStation("From: ");
+        if (from == null) return;
+        if (choice == 3) {
+            int limit = ConsoleUtils.readInt(scanner, "Maximum stops [1-100]: ", 1, 100);
+            Map<Station, Integer> nearby = Reachability.within(service.getGraph(), from, limit);
+            if (nearby.isEmpty()) System.out.println("No reachable neighbours. Check closures.");
+            nearby.forEach((station, hops) -> System.out.printf("%3d   %s%n", hops, station.getName()));
+            return;
+        }
+        Station to = promptSelectStation("To: ");
+        if (to == null) return;
+        if (from.equals(to)) {
+            System.out.println("Already there. No charge.");
+            return;
+        }
+        int hour = ConsoleUtils.readInt(scanner, "Departure hour [0-23]: ", 0, 23);
+        System.out.println("Rs 5 per stop after boarding. Save 10% outside 08-10 and 17-20.");
+        System.out.println("    Priority                     Stops   Changes     km     min      Rs");
+        List<RouteResult> options = new ArrayList<>();
+        for (RouteEngine.Criteria goal : RouteEngine.Criteria.values()) {
+            RouteResult route = service.getRouteEngine().findRoute(from, to, goal);
+            if (!route.isFound()) {
+                System.out.println("No route available. Check station and track closures.");
+                return;
+            }
+            options.add(route);
+            System.out.printf("[%d] %-28s %5d %9d %6.1f %7.1f %7.2f%n", options.size(),
+                    goal.getLabel(), route.getConnections().size(), route.getInterchangeCount(),
+                    route.getTotalDistanceKm(), route.getTotalTimeMinutes(), TravelCard.quote(route, hour) / 100.0);
+        }
+        int selected = ConsoleUtils.readInt(scanner, "View route [1-4, 0 cancels]: ", 0, options.size());
+        if (selected == 0) return;
+        RouteResult route = options.get(selected - 1);
+        for (RouteSegment leg : route.getSegments()) {
+            System.out.printf("%n  %s   /   %s -> %s%n", leg.getLine(),
+                    leg.getStartStation().getName(), leg.getEndStation().getName());
+        }
+        System.out.println();
+        route.getPath().forEach(station -> System.out.println(
+                (route.getInterchanges().contains(station) ? "  + Change at " : "  | ") + station.getName()));
+        System.out.printf("%nFare Rs %.2f    Balance Rs %.2f%n", TravelCard.quote(route, hour) / 100.0,
+                card.balance() / 100.0);
+        if (ConsoleUtils.readInt(scanner, "[1] Pay    [0] Cancel: ", 0, 1) == 1) {
+            System.out.println(card.pay(route, hour) ? "Ride confirmed." : "Insufficient credit. Ride refused.");
+            System.out.printf("Remaining balance   Rs %.2f%n", card.balance() / 100.0);
         }
     }
 
@@ -104,6 +167,7 @@ public class Main {
 
     private static void printMainMenu() {
         ConsoleUtils.printHeader("MAIN NAVIGATION MENU");
+        System.out.println("  [9] Compare routes & ride with a travel card  |  CP-042");
         System.out.println("  [1] Find Best Route & Visual Track Map (Graphical Schematic & Fare)");
         System.out.println("  [2] Explore Transit Lines, Stations & Interchanges");
         System.out.println("  [3] View Simulated Fare Structure & Concession Slabs");

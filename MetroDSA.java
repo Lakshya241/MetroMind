@@ -12,11 +12,7 @@ import java.util.*;
  *      - MetroGraph: Adjacency List graph representation with bidirectional tracks
  *
  *   2. SHORTEST PATHFINDING ALGORITHMS (DIJKSTRA):
- *      - dijkstraDistance: Minimum physical distance (km) using Min-Priority Queue
- *      - dijkstraTime: State-expanded Dijkstra (Station, MetroLine) modeling
- *        line switch walking & dwell transfer penalties (minutes)
- *      - dijkstraFewestInterchanges: Lexicographically optimized Dijkstra minimizing
- *        platform interchanges as primary objective and track distance as secondary
+ *      - search: compare arrival states by stops, time, distance or transfers
  *      - findBestRoute: Evaluates candidate routes using Commuter Friction Cost Function:
  *        Score = Travel Time + (Interchanges * 7.0) + (Distance * 0.15)
  * ============================================================================
