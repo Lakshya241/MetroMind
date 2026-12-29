@@ -1,10 +1,25 @@
 # MetroMind
 
-**Would you take two extra stops to save three minutes?** MetroMind lets you try that trade-off on a simplified Bengaluru metro network. Compare routes, change a track's availability and see how the journey changes. Runs offline with a JDK.
+**Would you take two extra stops to save three minutes?** Compare journeys across Bengaluru in a JavaFX desktop planner, or experiment with closures and exports in the Java console.
 
 > Educational simulation. The 63 stations and five corridors form a hand-built model. Connections, times, fares and concessions are illustrative. Check with the operator before travelling.
 
-## Try it in two minutes
+## Desktop planner
+
+![MetroMind desktop showing the two route options and an animated journey paused at Jayadeva](docs/desktop.png)
+
+On **Windows x64 with JDK 17**, double-click **[desktop.bat](desktop.bat)**. The first launch downloads three OpenJFX 17.0.14 modules from Maven Central and verifies their SHA-256 hashes. Later runs use the cache in `bin/fx`. No system-wide JavaFX installation is required.
+
+1. Click either station name to search, or select a dot on the map. Drag to pan, scroll to zoom and use **Fit** to recenter.
+2. Set the departure hour. Each card groups priorities that return the same itinerary. Select a card to highlight the route, then **View stops** for the line-by-line itinerary.
+3. Press play for a free preview. Pause at a transfer or restart the animation. Playback is accelerated, independent of the estimated travel time.
+4. Choose **Review ride**, add demo credit and confirm the fare. Credit stays in the current window only. [See the travel card](docs/travel-card.png).
+
+The schematic uses manually arranged coordinates and connections from the shared Java graph. Search and the stop list include all stations even when the map hides labels to avoid overlap.
+
+Run `desktop.bat --check` on a graphical Windows session to exercise routing, search, playback and payment controls. It writes JavaFX scene snapshots under `bin/`.
+
+## Console demo
 
 Install a **JDK 11 or newer**. From the repository root run `run.bat` on Windows, or use these commands in a shell with wildcard expansion.
 
@@ -52,7 +67,7 @@ flowchart LR
   N[NetworkDataInitializer] --> G
 ```
 
-Java standard library, UTF-8 files and GitHub Actions. No dependencies, database or API key. [Algorithms, source map and research](EXPLANATION.md)
+The console uses the Java standard library. The optional desktop client in `desktop/` calls the same route engine and card model using JavaFX controls, a canvas and a timeline. Neither client needs a database or API key. [Algorithms, source map and research](EXPLANATION.md)
 
 ## Verify
 
