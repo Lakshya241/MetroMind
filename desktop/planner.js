@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const names = ['Purple','Green','Yellow','Pink','Blue'];
-const priorities = ['Fewest stops','Shortest','Fastest','Fewest changes'];
+const priorities = ['Fewest stops','Shortest distance','Fastest','Fewest changes'];
 const symbols = {
     theme:'M20 14A9 9 0 0 1 10 3A9 9 0 1 0 20 14Z',
     sun:'M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 1V3M12 21V23M1 12H3M21 12H23M4 4L6 6M18 18L20 20M4 20L6 18M18 6L20 4',
@@ -35,19 +35,23 @@ function theme() {
     colors=dark ? ['#c89aff','#52d69e','#ffd04f','#ff87b0','#72bcff'] : ['#783cbd','#007d51','#a66a00','#c22264','#1264bc'];
     icon('theme',dark?'sun':'theme');
     $('theme').setAttribute('aria-label','Switch to '+(dark?'light':'dark')+' theme');
-    $('legend').innerHTML=names.map((n,i)=>'<span class="line" style="--line:'+colors[i]+'">'+n+'</span>').join('');
+    colors.forEach((color,i)=>document.documentElement.style.setProperty('--route-'+i,color));
+    $('legend').innerHTML=names.map((n,i)=>'<span class="line" style="--line:'+colors[i]+'">'+n+'</span>').join('')+
+        '<span class="hub">Interchange</span>';
     if(route) { cards(); draw(); }
 }
 
 function plan() {
     pause();
     for (const [id,i,letter] of [['from',from,'A'],['to',to,'B']]) {
-        $(id).innerHTML='<span class="letter">'+letter+'</span><span class="station"><small>'+id.toUpperCase()+'</small>'+label(i)+'</span>';
+        $(id).innerHTML='<span class="letter">'+letter+'</span><span class="station"><small>'+id+'</small>'+label(i)+'</span>'+
+            '<span class="badge" style="--line:var(--route-'+membership[i][0]+')">'+stations[i][0]+'</span>';
         $(id).title=stations[i][1];
         $(id).setAttribute('aria-description','Select station');
     }
     options=trips[from*stations.length+to];
     const unavailable=!options.length;
+    $('comparison').hidden=true;
     for (const id of ['pay','play','reset','stops']) $(id).disabled=unavailable;
     if(unavailable) {
         route=null;
@@ -68,18 +72,27 @@ function plan() {
 function cards() {
     $('options').innerHTML=options.map((r,i)=>{
         const n=lines(r).length-1;
-        const goal=r.goals.length===4?'All four priorities':r.goals.map(g=>priorities[g]).join(' · ');
-        return '<button class="route" aria-pressed="'+(route===r)+'"><span class="row"><strong>'+r.min+
-            ' min</strong><span class="price">'+money(fare(r))+'</span></span><span>'+goal+
-            '</span><span class="stats">'+r.lines.length+' stops · '+n+' change'+(n===1?'':'s')+' · '+r.km+
-            ' km</span><span class="routefoot">'+lines(r).map(chip).join('')+'</span></button>';
+        const goal=r.goals.length===4?'All four priorities':r.goals.map(g=>priorities[g]).join(' &amp; ');
+        const via=r.lines.flatMap((l,j)=>j && l!==r.lines[j-1]?[label(r.path[j])]:[]);
+        const legs=lines(r).map((l,j)=>chip(l)+(via[j]?' <span>→ '+via[j]+' →</span> ':'')).join('');
+        return '<button class="route" aria-pressed="'+(route===r)+'"><span class="row"><strong>'+goal+
+            '</strong><span class="price">'+money(fare(r))+'</span></span><span class="stats"><b>'+r.min+
+            ' min</b> · '+r.lines.length+' stops · '+n+' change'+(n===1?' at '+via[0]:'s')+' · '+r.km+
+            ' km</span><span class="routefoot">'+legs+'</span></button>';
     }).join('');
     Array.from($('options').children).forEach((b,i)=>b.onclick=()=>choose(i));
+    const fastest=options.find(r=>r.goals.includes(2));
+    const cheapest=options[0];
+    if(fastest && fastest.min<cheapest.min && fare(fastest)>fare(cheapest)) {
+        const saved=Math.round((cheapest.min-fastest.min)*10)/10;
+        $('comparison').textContent='Save '+saved+' min for '+money(fare(fastest)-fare(cheapest))+' more';
+        $('comparison').hidden=false;
+    }
 }
 function choose(i) {
     route=options[i];
     Array.from($('options').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
-    $('pay').textContent='Review ride · '+money(fare(route));
+    $('pay').innerHTML='<span>Review ride &amp; pay fare</span><strong>'+money(fare(route))+' →</strong>';
     $('notice').textContent=peak()?'Peak fare · ₹5 per stop':'10% off-peak discount · ₹4.50 per stop';
     pause();
     position=0;
@@ -131,7 +144,7 @@ function draw() {
             if(end) { ox=x>450?22:-28; oy=44; }
             if(id==='GL14') { ox=-26;oy=-30; }
         }
-        if(id==='YL05') { ox=0;oy=-17; }
+        if(id==='YL05') { ox=-10;oy=-18; }
         let left=Math.max(8,Math.min(892-width,x+ox-(ox<0?width:ox===0?width/2:0)));
         let base=Math.max(font+5,Math.min(555,y+oy));
         const overlaps=()=>boxes.some(([l,t,w,h])=>left<l+w+5 && left+width+5>l && base>t-h-5 && base-font-5<t);
@@ -201,7 +214,8 @@ function paint() {
     $('progress').value=position/n;
     const j=Math.floor(position);
     const change=j>0 && route.lines[j]!==route.lines[j-1];
-    $('current').textContent=position===0?'Preview journey':j===n?'Arrived at '+label(to):(change?'Change at ':'')+label(route.path[j]);
+    const announcement=position===0?'Preview journey':j===n?'Arrived at '+label(to):(change?'Change at ':'')+label(route.path[j]);
+    if($('current').textContent!==announcement) $('current').textContent=announcement;
     $('counter').textContent=j+' / '+n+' stops';
 }
 function pause() {
@@ -324,12 +338,19 @@ function wallet(review) {
         '<div class="tops">'+[50,100,200].map(n=>'<button data-add="'+n+'">+ ₹'+n+'</button>').join('')+'</div>'+
         '<p>Demo credit resets when you close or reload the planner.</p><p id="feedback" role="status"></p>'+
         (review?'<hr><h3>'+label(from)+' → '+label(to)+'</h3><p>'+route.lines.length+' stops · '+route.min+
-        ' min · '+$('hour').selectedOptions[0].text+'</p><button id="confirm" class="action">Pay '+money(cost)+' from card</button>':''));
+        ' min · '+$('hour').selectedOptions[0].text+'</p><div class="row receipt"><span>'+route.lines.length+' × '+money(cost/route.lines.length)+'</span><b>'+money(cost)+'</b></div>'+
+        '<p id="after"></p><button id="confirm" class="action">Pay '+money(cost)+' from card</button>':''));
+    function projected() {
+        if(review) $('after').textContent=balance>=cost?'Balance after ride · '+money(balance-cost):'';
+    }
+    projected();
     if(review && cost>balance) $('feedback').textContent='Add at least '+money(cost-balance)+' to ride.';
     document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{
         const amount=Number(b.dataset.add)*100;
         balance+=amount;
+        projected();
         $('credit').textContent=$('amount').textContent=money(balance);
+        $('wallet').setAttribute('aria-label','Travel card '+money(balance));
         $('feedback').className='';
         $('feedback').textContent='Added '+money(amount)+'. Balance '+money(balance)+'.';
     });
@@ -342,6 +363,7 @@ function wallet(review) {
         $('confirm').disabled=true;
         balance-=cost;
         $('credit').textContent=money(balance);
+        $('wallet').setAttribute('aria-label','Travel card '+money(balance));
         dismiss();
         $('notice').textContent='Ride confirmed · '+money(cost)+' paid · '+money(balance)+' left';
         restart();
@@ -356,11 +378,13 @@ function init() {
     $('from').onclick=()=>search(true);
     $('to').onclick=()=>search(false);
     $('wallet').onclick=()=>wallet(false);
+    $('wallet').setAttribute('aria-label','Travel card '+money(balance));
+    $('current').setAttribute('aria-live','polite');
     $('pay').onclick=()=>wallet(true);
     $('theme').onclick=()=>{dark=!dark;theme();};
     $('stops').onclick=itinerary;
-    $('count').textContent=stations.length+' stations · '+names.length+' lines';
-    $('count').onclick=()=>search(null);
+    $('count').textContent='BLR · '+stations.length+' stations · Offline';
+    $('directory').onclick=()=>search(null);
     ['swap','close','reset'].forEach(id=>icon(id));
     theme();
     plan();

@@ -71,13 +71,33 @@ final class PlannerBundle {
         return options.toString();
     }
 
+    private static String fonts(Path folder) throws Exception {
+        StringBuilder css=new StringBuilder();
+        try (var entries=Files.list(folder)) {
+            for(Path file:entries.sorted().toList()) {
+                String name=file.getFileName().toString();
+                if (name.endsWith("-LICENSE.txt")) {
+                    css.append("/* ").append(Files.readString(file)).append(" */\n");
+                } else if (name.endsWith(".woff2")) {
+                    String[] parts=name.split("-latin-");
+                    css.append("@font-face{font-family:'").append(parts[0])
+                       .append("';font-weight:").append(parts[1],0,3)
+                       .append(";src:url(data:font/woff2;base64,")
+                       .append(Base64.getEncoder().encodeToString(Files.readAllBytes(file)))
+                       .append(") format('woff2');font-display:swap}\n");
+                }
+            }
+        }
+        return css.toString();
+    }
+
     Path build() throws Exception {
         Path source=Path.of("desktop");
         StringJoiner pairs=new StringJoiner(",\n","const trips=[","];");
         for (Station a:stations) for (Station b:stations)
             pairs.add(a==b ? "[]" : options(a,b));
         String page=Files.readString(source.resolve("index.html"))
-            .replace("/*STYLE*/", Files.readString(source.resolve("style.css")))
+            .replace("/*STYLE*/", fonts(source.resolve("fonts"))+Files.readString(source.resolve("style.css")))
             .replace("/*DATA*/", network()+pairs)
             .replace("/*APP*/", Files.readString(source.resolve("planner.js")));
         Files.createDirectories(Path.of("bin"));
