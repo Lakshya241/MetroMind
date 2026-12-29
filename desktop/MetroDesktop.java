@@ -37,7 +37,9 @@ public class MetroDesktop extends Application {
             status("Could not prepare the map. Check that the project folder is writable.",true);
             DesktopCheck.capture(root,"startup-error");
         }
-        load();
+        var packaged = MetroDesktop.class.getResource("/MetroMind.html");
+        if (packaged == null) load();
+        else view.getEngine().load(packaged.toExternalForm());
     }
 
     private void status(String message,boolean retry) {

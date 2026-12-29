@@ -19,6 +19,7 @@ foreach ($m in $hashes.Keys) {
 $fx = @("--module-path","bin/fx","--add-modules","javafx.controls,javafx.web")
 javac --release 17 -encoding UTF-8 @fx -d bin/desktop *.java desktop/*.java
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
+if ($args -contains "--build-only") { exit 0 }
 java @fx -cp bin/desktop MetroDesktop @args
 exit $LASTEXITCODE
 
