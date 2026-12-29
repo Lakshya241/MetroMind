@@ -8,16 +8,24 @@ import javafx.util.Duration;
 
 /** Smoke test the same local page under JavaFX WebKit. */
 final class DesktopCheck {
+    static void capture(javafx.scene.Node node,String name) {
+        var image=node.snapshot(null,null);
+        int w=(int)image.getWidth(), h=(int)image.getHeight();
+        BufferedImage png=new BufferedImage(w,h,BufferedImage.TYPE_INT_RGB);
+        for(int y=0;y<h;y++) for(int x=0;x<w;x++) png.setRGB(x,y,image.getPixelReader().getArgb(x,y));
+        try {
+            ImageIO.write(png,"png",new File("bin/"+name+".png"));
+        } catch(java.io.IOException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     static void run(WebView view) {
         PauseTransition delay=new PauseTransition(Duration.millis(700));
         delay.setOnFinished(event->{
             try {
                 var engine=view.getEngine();
-                var image=view.snapshot(null,null);
-                int w=(int)image.getWidth(), h=(int)image.getHeight();
-                BufferedImage png=new BufferedImage(w,h,BufferedImage.TYPE_INT_RGB);
-                for(int y=0;y<h;y++) for(int x=0;x<w;x++) png.setRGB(x,y,image.getPixelReader().getArgb(x,y));
-                ImageIO.write(png,"png",new File("bin/javafx.png"));
+                capture(view,"javafx");
                 String[] checks={
                     "document.querySelectorAll('.route').length===2 && trips.length===3969",
                     "$('pay').click(); $('confirm').click(); balance===0 && $('feedback').textContent.includes('refused')",

@@ -18,3 +18,10 @@ jobs:
       - run: java -cp bin Main --test
       - run: java -cp bin Regression
       - run: timeout 5 java -cp bin Main < /dev/null
+      - name: Build offline planner
+        if: matrix.java == '17'
+        run: |
+          javac --release 17 -encoding UTF-8 -cp bin -d bin desktop/PlannerBundle.java
+          java -cp bin PlannerBundle
+          node --check desktop/planner.js
+          test -s bin/MetroMind.html

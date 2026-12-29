@@ -33,6 +33,10 @@ public class MetroDesktop extends Application {
             view.requestFocus();
             if (check) DesktopCheck.run(view);
         });
+        if (check) {
+            status("Could not prepare the map. Check that the project folder is writable.",true);
+            DesktopCheck.capture(root,"startup-error");
+        }
         load();
     }
 
@@ -59,6 +63,7 @@ public class MetroDesktop extends Application {
 
     private void load() {
         status("MetroMind  /  Preparing Bengaluru routes…",false);
+        if(check) DesktopCheck.capture(root,"startup-loading");
         Task<Path> task=new Task<>() {
             @Override protected Path call() throws Exception { return new PlannerBundle().build(); }
         };

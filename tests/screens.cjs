@@ -9,7 +9,7 @@ const assert=require('node:assert/strict');
     fs.mkdirSync(output,{recursive:true});
     const violations=new Set();
     try {
-        for (const [width,height] of [[1440,900],[768,1024],[390,844],[320,690]]) {
+        for (const [width,height] of [[1440,900],[1024,768],[768,1024],[390,844],[320,690]]) {
             for (const mode of ['light','dark']) {
                 const page=await browser.newPage({viewport:{width,height},colorScheme:mode, reducedMotion:'reduce'});
                 page.on('pageerror',error=>violations.add(error.message));
@@ -29,15 +29,21 @@ const assert=require('node:assert/strict');
                     issues.forEach(i=>violations.add(mode+' '+screen+' '+JSON.stringify(i)));
                 }
                 await capture('planner');
+                assert.equal(await page.textContent('#comparison'),'Save 3 min for ₹9 more');
+                await click('theme');
+                assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),mode==='light');
+                await click('theme');
                 await click('from');
+                assert.equal(await page.evaluate(()=>document.activeElement.id),'query');
                 await capture('origin');
                 await page.fill('#query','zzzz');
                 await capture('empty');
                 await page.keyboard.press('Escape');
+                assert.equal(await page.evaluate(()=>document.activeElement.id),'from');
                 await click('to');
                 await capture('destination');
                 await page.keyboard.press('Escape');
-                await click('count');
+                await click('directory');
                 await capture('directory');
                 await page.fill('#query','PL06');
                 await page.keyboard.press('Enter');
@@ -54,6 +60,7 @@ const assert=require('node:assert/strict');
                 await click('confirm');
                 await capture('refusal');
                 await page.locator('[data-add="100"]').click();
+                assert.match(await page.textContent('#after'),/₹64/);
                 await capture('funded');
                 await click('confirm');
                 assert.equal(await page.textContent('#credit'),'₹64');
@@ -62,6 +69,11 @@ const assert=require('node:assert/strict');
                 await page.waitForTimeout(1200);
                 await click('play');
                 await capture('paused');
+                await page.locator('.route').last().click();
+                assert.match(await page.textContent('#pay'),/₹45/);
+                await capture('fastest');
+                await page.selectOption('#hour','8');
+                assert.match(await page.textContent('#pay'),/₹40/);
                 await page.evaluate(()=>{options=[];trips[from*stations.length+to]=[];plan()});
                 await capture('unavailable');
                 await page.close();
