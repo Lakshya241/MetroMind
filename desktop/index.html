@@ -32,7 +32,16 @@
 <div id="options"></div>
 </section>
 <section class="dock" aria-label="Journey controls">
-<div class="player"><button id="play" aria-label="Play journey"></button><div class="playtext"><div class="row"><b id="current">Preview journey</b><small id="counter"></small></div><progress id="progress" aria-label="Journey progress" value="0" max="1"></progress></div><button id="reset" aria-label="Restart journey"></button></div>
+<div id="hint">Select a station or play this trip<button id="hideHint" aria-label="Dismiss tip">×</button></div>
+<div class="player">
+<div class="playtext"><div class="row"><span id="phase"></span><b id="current">Preview journey</b></div><div class="row"><span id="rideCode" class="code"></span><small id="counter"></small></div>
+<progress id="progress" aria-label="Journey progress" value="0" max="1"></progress></div>
+<div class="transport">
+<button id="prev" aria-label="Previous stop" title="Previous stop"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M6 5V19 M18 5L9 12L18 19Z"/></svg></button>
+<button id="play" aria-label="Play journey" title="Play or pause · Left and right arrows step through stops"></button>
+<button id="next" aria-label="Next stop" title="Next stop"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M18 5V19 M6 5L15 12L6 19Z"/></svg></button>
+<button id="reset" aria-label="Restart journey" title="Restart journey · R with playback focus"></button>
+</div></div>
 <button class="action" id="pay">Review ride</button><p id="notice" role="status">Loading routes…</p>
 </section>
 </main>

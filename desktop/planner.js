@@ -41,7 +41,7 @@ function theme() {
     if(route) { cards(); draw(); }
 }
 
-function plan() {
+function plan(keepRoute=false) {
     pause();
     for (const [id,i,letter] of [['from',from,'A'],['to',to,'B']]) {
         $(id).innerHTML='<span class="letter">'+letter+'</span><span class="station"><small>'+id+'</small>'+label(i)+'</span>'+
@@ -49,11 +49,15 @@ function plan() {
         $(id).title=stations[i][1];
         $(id).setAttribute('aria-description','Select station');
     }
+    const previous=route;
     options=trips[from*stations.length+to];
     const unavailable=!options.length;
     $('comparison').hidden=true;
-    for (const id of ['pay','play','reset','stops']) $(id).disabled=unavailable;
+    for (const id of ['pay','play','reset','stops','prev','next']) $(id).disabled=unavailable;
+    $('notice').className='';
     if(unavailable) {
+        $('phase').textContent=$('rideCode').textContent='';
+        $('hint').hidden=true;
         route=null;
         $('options').innerHTML='';
         $('notice').textContent='No journey available. Choose two different connected stations.';
@@ -67,7 +71,7 @@ function plan() {
     zoom=1; dx=dy=0;
     route=options[0];
     cards();
-    choose(0);
+    choose(keepRoute ? Math.max(0,options.indexOf(previous)) : 0);
 }
 function cards() {
     $('options').innerHTML=options.map((r,i)=>{
@@ -80,7 +84,7 @@ function cards() {
             ' min</b> · '+r.lines.length+' stops · '+n+' change'+(n===1?' at '+via[0]:'s')+' · '+r.km+
             ' km</span><span class="routefoot">'+legs+'</span></button>';
     }).join('');
-    Array.from($('options').children).forEach((b,i)=>b.onclick=()=>choose(i));
+    Array.from($('options').children).forEach((b,i)=>{b.title='Press '+(i+1)+' with route focus';b.onclick=()=>choose(i);});
     const fastest=options.find(r=>r.goals.includes(2));
     const cheapest=options[0];
     if(fastest && fastest.min<cheapest.min && fare(fastest)>fare(cheapest)) {
@@ -94,8 +98,8 @@ function choose(i) {
     Array.from($('options').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
     $('pay').innerHTML='<span>Review ride &amp; pay fare</span><strong>'+money(fare(route))+' →</strong>';
     $('notice').textContent=peak()?'Peak fare · ₹5 per stop':'10% off-peak discount · ₹4.50 per stop';
-    pause();
     position=0;
+    pause();
     draw();
 }
 
@@ -144,7 +148,7 @@ function draw() {
             if(end) { ox=x>450?22:-28; oy=44; }
             if(id==='GL14') { ox=-26;oy=-30; }
         }
-        if(id==='YL05') { ox=-10;oy=-18; }
+        if(id==='YL05' && !small) { ox=0;oy=30; }
         let left=Math.max(8,Math.min(892-width,x+ox-(ox<0?width:ox===0?width/2:0)));
         let base=Math.max(font+5,Math.min(555,y+oy));
         const overlaps=()=>boxes.some(([l,t,w,h])=>left<l+w+5 && left+width+5>l && base>t-h-5 && base-font-5<t);
@@ -158,6 +162,7 @@ function draw() {
     if(route) paint();
 }
 function viewport() {
+    $('map').style.touchAction=zoom>1?'none':'pan-y pinch-zoom';
     $('map').setAttribute('viewBox', [450-450/zoom+dx,285-285/zoom+dy,900/zoom,570/zoom].join(' '));
 }
 function magnify(factor) {
@@ -211,16 +216,26 @@ function paint() {
     $('train').setAttribute('cx',x+t*(u-x));
     $('train').setAttribute('cy',y+t*(v-y));
     $('train').setAttribute('visibility',position>0&&position<n?'visible':'hidden');
-    $('progress').value=position/n;
+    $('progress').value=(reduced.matches?Math.floor(position):position)/n;
     const j=Math.floor(position);
     const change=j>0 && route.lines[j]!==route.lines[j-1];
     const announcement=position===0?'Preview journey':j===n?'Arrived at '+label(to):(change?'Change at ':'')+label(route.path[j]);
     if($('current').textContent!==announcement) $('current').textContent=announcement;
-    $('counter').textContent=j+' / '+n+' stops';
+    const state=j===n?'Arrived':frame?'Playing':position?'Paused':'Ready';
+    if($('phase').textContent!==state)$('phase').textContent=state;
+    const code=stations[route.path[j]][0];
+    if($('rideCode').textContent!==code){
+        $('rideCode').textContent=code;
+    }
+    const counter=j+' / '+n+' stops';
+    if($('counter').textContent!==counter)$('counter').textContent=counter;
+    $('prev').disabled=position===0;
+    $('next').disabled=j===n;
 }
 function pause() {
     cancelAnimationFrame(frame);
     frame=0;
+    if(route && $('train'))paint();
     icon('play');
     $('play').setAttribute('aria-label','Play journey');
 }
@@ -237,6 +252,7 @@ function tick(now) {
     else frame=requestAnimationFrame(tick);
 }
 function play() {
+    $('hint').hidden=true;
     if(frame) return pause();
     if(position>=route.lines.length) restart();
     icon('play','pause');
@@ -246,6 +262,21 @@ function play() {
 }
 $('play').onclick=play;
 $('reset').onclick=restart;
+function stepBy(delta) {
+    if(!route)return;
+    $('hint').hidden=true;
+    pause();
+    position=Math.max(0,Math.min(route.lines.length,Math.floor(position)+delta));
+    paint();
+}
+$('prev').onclick=()=>stepBy(-1);
+$('next').onclick=()=>stepBy(1);
+$('play').onkeydown=e=>{
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft') {
+        e.preventDefault();
+        stepBy(e.key==='ArrowRight'?1:-1);
+    }
+};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 function modal(title,body) {
     pause();
@@ -271,63 +302,146 @@ function dismiss() {
 $('close').onclick=dismiss;
 $('overlay').onclick=e=>{ if(e.target===$('overlay')) dismiss(); };
 document.addEventListener('keydown',e=>{
-    if($('overlay').hidden) return;
+    if($('overlay').hidden) {
+        if(e.altKey||e.metaKey||e.ctrlKey||e.target.tagName==='SELECT')return;
+        if(e.target.closest('#options') && (e.key==='1'||e.key==='2')){
+            const button=$('options').children[Number(e.key)-1];
+            if(button){button.focus();button.click();}
+        }
+        if(route && e.target.closest('.transport') && e.key.toLowerCase()==='r')restart();
+        return;
+    }
     if(e.key==='Escape') dismiss();
     if(e.key!=='Tab') return;
-    const controls=$('modal').querySelectorAll('input,button:not(:disabled)');
+    const controls=Array.from($('modal').querySelectorAll('input,select,button:not(:disabled),summary'))
+        .filter(el=>el.getClientRects().length>0);
     const first=controls[0], last=controls[controls.length-1];
     if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
     if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
 });
 function assign(i,start) {
+    $('hint').hidden=true;
     if(start) from=i; else to=i;
     dismiss();
     plan();
 }
-function search(start) {
-    modal(start===null?'All stations':start?'Depart from':'Travel to','<label for="query">Station name or code</label><input id="query" type="search" autocomplete="off">'+
-        '<div id="found"></div><p id="matches" role="status"></p>');
+function search(start,previous={}) {
+    const directory=start===null;
+    const filters=names.map((name,i)=>'<button data-line="'+i+'">'+chip(i)+(directory?' '+membership.filter(m=>m.includes(i)).length:'')+'</button>').join('');
+    modal(directory?'All stations':start?'Depart from':'Travel to',
+        '<label for="query">Station name or code</label>'+
+        '<div class="querybox"><input id="query" autocomplete="off" placeholder="Try Majestic or PL06">'+
+        '<button id="clear" aria-label="Clear search">Clear</button></div>'+
+        '<div class="filters" role="group" aria-label="Filter by line"><button data-line="-1">All</button>'+filters+'</div>'+
+        '<p id="matches" role="status"></p><div id="found"></div>');
+    const query=$('query'), found=$('found');
+    let line=previous.line ?? -1;
+    query.value=previous.q || '';
     function filter() {
-        const q=$('query').value.trim().toLowerCase();
-        $('found').innerHTML='';
+        const q=query.value.trim().toLowerCase();
+        $('clear').hidden=!query.value;
+        for(const b of document.querySelectorAll('[data-line]'))
+            b.setAttribute('aria-pressed',String(Number(b.dataset.line)===line));
+        found.innerHTML='';
+        const results=[];
         stations.forEach(([id,name],i)=>{
-            if((start!==null && i===(start?to:from)) || !(id+' '+name+' '+label(i)).toLowerCase().includes(q))return;
-            const b=document.createElement('button');
-            b.innerHTML=name+'<small>'+id+' · '+membership[i].map(l=>names[l]).join(' / ')+'</small>';
-            b.onclick=()=>start===null?station(i):assign(i,start);
-            $('found').appendChild(b);
+            if(!directory && i===(start?to:from))return;
+            if(line!==-1 && !membership[i].includes(line))return;
+            const terms=[id,name,label(i)].map(t=>t.toLowerCase());
+            if(!terms.some(t=>t.includes(q)))return;
+            const score=terms.includes(q)?0:terms.some(t=>t.startsWith(q))?1:2;
+            results.push({i,id,name,score});
         });
-        const n=$('found').children.length;
+        results.sort((a,b)=>a.score-b.score||a.name.localeCompare(b.name));
+        for(const {i,id,name} of results) {
+            const b=document.createElement('button');
+            b.dataset.id=id;
+            b.innerHTML='<span><b>'+name+'</b><small>'+membership[i].map(chip).join(' ')+'</small></span>'+
+                '<span class="code">'+id+'</span>';
+            b.onclick=()=>directory?station(i,{q:query.value,line,id,scroll:found.scrollTop}):assign(i,start);
+            found.appendChild(b);
+        }
+        const n=results.length;
         $('matches').textContent=n?n+(n===1?' station':' stations'):'No matches. Try a shorter name or station code.';
-        $('found').scrollTop=0;
+        found.scrollTop=0;
     }
-    $('query').oninput=filter;
-    $('query').onkeydown=e=>{
-        if(e.key!=='Enter') return;
-        e.preventDefault();
-        if($('found').firstChild) $('found').firstChild.click();
+    $('clear').onclick=()=>{query.value='';filter();query.focus();};
+    for(const b of document.querySelectorAll('[data-line]')) b.onclick=()=>{
+        line=Number(b.dataset.line);
+        filter();
+    };
+    query.oninput=filter;
+    query.onkeydown=e=>{
+        if(e.key==='Enter' || e.key==='ArrowDown') {
+            e.preventDefault();
+            if(found.firstChild) {
+                if(e.key==='Enter')found.firstChild.click();
+                else found.firstChild.focus();
+            }
+        }
+    };
+    found.onkeydown=e=>{
+        if(e.key==='ArrowDown'||e.key==='ArrowUp') {
+            e.preventDefault();
+            const target=e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling||query;
+            if(target)target.focus();
+        }
     };
     filter();
-    $('query').focus();
+    if(previous.id) {
+        found.scrollTop=previous.scroll;
+        found.querySelector('[data-id="'+previous.id+'"]').focus();
+    } else query.focus();
 }
-function station(i) {
-    modal('Station details','<div class="code">'+stations[i][0]+'</div><h3>'+stations[i][1]+'</h3>'+
-        membership[i].map(chip).join(' ')+'<button id="start" class="action">Set as origin</button>'+
+
+function station(i,previous) {
+    const links=tracks.filter(([a,b])=>a===i||b===i).map(([a,b,line])=>{
+        const other=a===i?b:a;
+        return '<div class="row neighbor"><span>'+label(other)+'</span>'+chip(line)+'</div>';
+    });
+    modal('Station details',(previous?'<button id="back">← Back to results</button>':'')+
+        '<div class="code">'+stations[i][0]+(i===from?' · Current origin':i===to?' · Current destination':'')+' · '+(membership[i].length>1?'Interchange':'Station')+'</div>'+
+        '<h3>'+stations[i][1]+'</h3>'+membership[i].map(chip).join(' ')+
+        '<h4>Adjacent stations</h4>'+links.join('')+
+        '<button id="start" class="action">Set as origin</button>'+
         '<button id="end" class="secondary">Set as destination</button>');
+    if(previous)$('back').onclick=()=>search(null,previous);
     $('start').disabled=i===to;
     $('end').disabled=i===from;
     $('start').onclick=()=>assign(i,true);
     $('end').onclick=()=>assign(i,false);
 }
+
 function itinerary() {
-    modal('Journey stops','<p>'+route.min+' min · '+route.lines.length+' stops · '+route.km+' km</p>'+
-        route.path.map((s,i)=>{
-            const l=route.lines[i], change=i && l!==route.lines[i-1];
-            const action=i===route.lines.length?'Arrive':!i?'Board '+names[l]+' Line':change?'Change to '+names[l]+' Line':'';
-            return '<div class="stop" style="--line:'+colors[l===undefined?route.lines[i-1]:l]+'">'+
-                (action?'<strong>'+action+'</strong><br>':'')+stations[s][1]+' <small>'+stations[s][0]+'</small></div>';
-        }).join(''));
+    const count=route.lines.length;
+    const changes=lines(route).length-1;
+    const stationRow=(i,action='')=>{
+        const s=route.path[i];
+        const line=route.lines[Math.min(i,count-1)];
+        return '<div class="stop'+(i===Math.floor(position)?' here':'')+'" style="--line:'+colors[line]+'">'+
+            '<div>'+(action?'<strong>'+action+'</strong><br>':'')+stations[s][1]+'</div>'+
+            '<span class="code">'+stations[s][0]+'</span></div>';
+    };
+    let strip='';
+    for(let first=0;first<count;) {
+        const line=route.lines[first];
+        let end=first+1;
+        while(end<count && route.lines[end]===line)end++;
+        const length=end-first;
+        strip+=stationRow(first,(first?'Change to ':'Board ')+names[line]+' Line');
+        if(length>1) {
+            strip+='<details open class="leg" style="--line:'+colors[line]+'"><summary>'+
+                length+' stops to '+label(route.path[end])+'</summary>';
+            for(let i=first+1;i<end;i++)strip+=stationRow(i);
+            strip+='</details>';
+        }
+        first=end;
+    }
+    const summary='<div class="trip-summary"><b>'+money(fare(route))+' · '+count+' stops after boarding</b>'+
+        '<div>'+route.min+' min · '+changes+' change'+(changes===1?'':'s')+' · '+route.km+' km</div></div>';
+    modal('Journey stops',summary+'<div class="strip">'+strip+stationRow(count,'Arrive')+'</div>');
 }
+
 function wallet(review) {
     const cost=review?fare(route):0;
     modal(review?'Review ride':'Travel card',
@@ -339,6 +453,7 @@ function wallet(review) {
         '<p>Demo credit resets when you close or reload the planner.</p><p id="feedback" role="status"></p>'+
         (review?'<hr><h3>'+label(from)+' → '+label(to)+'</h3><p>'+route.lines.length+' stops · '+route.min+
         ' min · '+$('hour').selectedOptions[0].text+'</p><div class="row receipt"><span>'+route.lines.length+' × '+money(cost/route.lines.length)+'</span><b>'+money(cost)+'</b></div>'+
+        '<details class="fare-rule"><summary>How the fare works</summary>Peak trips (08:00–10:00 and 17:00–20:00) cost ₹5 per stop. Off-peak trips cost ₹4.50 per stop after a 10% discount. Previewing is free.</details>'+
         '<p id="after"></p><button id="confirm" class="action">Pay '+money(cost)+' from card</button>':''));
     function projected() {
         if(review) $('after').textContent=balance>=cost?'Balance after ride · '+money(balance-cost):'';
@@ -357,6 +472,7 @@ function wallet(review) {
     if(review) $('confirm').onclick=()=>{
         if(balance<cost) {
             $('feedback').className='error';
+            $('feedback').scrollIntoView({block:'center'});
             $('feedback').textContent='Ride refused. Add '+money(cost-balance)+' more. Your balance is unchanged.';
             return;
         }
@@ -365,15 +481,19 @@ function wallet(review) {
         $('credit').textContent=money(balance);
         $('wallet').setAttribute('aria-label','Travel card '+money(balance));
         dismiss();
+        $('hint').hidden=true;
+        $('play').focus();
+        $('notice').className='confirmed';
         $('notice').textContent='Ride confirmed · '+money(cost)+' paid · '+money(balance)+' left';
         restart();
         if(!reduced.matches) play();
     };
 }
 function init() {
+    $('hideHint').onclick=()=>{$('hint').hidden=true;$('play').focus();};
     for(let i=0;i<24;i++) $('hour').add(new Option(String(i).padStart(2,'0')+':00',String(i)));
     $('hour').value='10';
-    $('hour').onchange=plan;
+    $('hour').onchange=()=>plan(true);
     $('swap').onclick=()=>{[from,to]=[to,from];plan();};
     $('from').onclick=()=>search(true);
     $('to').onclick=()=>search(false);

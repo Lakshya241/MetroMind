@@ -32,7 +32,7 @@ final class DesktopCheck {
                     "document.querySelector('[data-add=\"100\"]').click(); $('confirm').click(); balance===6400",
                     "$('reset').click(); $('play').click(); frame>0",
                     "$('options').lastChild.click(); !frame && route.lines.length===10",
-                    "$('hour').value='8'; $('hour').onchange(); fare(route)===4000",
+                    "$('hour').value='8'; $('hour').onchange(); fare(route)===5000",
                     "$('swap').click(); label(from)==='Indiranagar'",
                     "$('stops').click(); document.querySelectorAll('.stop').length===9",
                     "$('close').click(); $('from').click(); $('query').value='majestic'; $('query').oninput(); $('found').firstChild.click(); label(from)==='Majestic'",

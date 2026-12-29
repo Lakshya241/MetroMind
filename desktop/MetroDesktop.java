@@ -44,7 +44,9 @@ public class MetroDesktop extends Application {
         Label label=new Label(message);
         label.setWrapText(true);
         label.setStyle("-fx-text-fill: white; -fx-font-family: 'Segoe UI'; -fx-font-size: 18px;");
-        VBox box=new VBox(16,label);
+        Label brand=new Label("MetroMind   /   BLR");
+        brand.setStyle("-fx-text-fill: #ffca48; -fx-font-size: 22px; -fx-font-weight: bold;");
+        VBox box=new VBox(16,brand,label);
         box.setStyle("-fx-alignment: center; -fx-background-color: #073f35; -fx-padding: 24;");
         if (retry) {
             Button button=new Button("Retry");
@@ -62,7 +64,7 @@ public class MetroDesktop extends Application {
     }
 
     private void load() {
-        status("MetroMind  /  Preparing Bengaluru routes…",false);
+        status("Preparing Bengaluru routes…",false);
         if(check) DesktopCheck.capture(root,"startup-loading");
         Task<Path> task=new Task<>() {
             @Override protected Path call() throws Exception { return new PlannerBundle().build(); }
