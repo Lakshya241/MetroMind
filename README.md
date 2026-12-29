@@ -1,169 +1,72 @@
-<div align="center">
-
 # MetroMind
 
-**Bengaluru Namma Metro — Transit Routing & Fare Engine**
+**Would you take two extra stops to save three minutes?** MetroMind lets you try that trade-off on a simplified Bengaluru metro network. Compare routes, change a track's availability and see how the journey changes. Runs offline with a JDK.
 
-[![Java](https://img.shields.io/badge/Java-11%2B-ED8B00?logo=openjdk&logoColor=white)](https://www.oracle.com/java/technologies/)
-[![DSA](https://img.shields.io/badge/Algorithm-Dijkstra%20%2F%20State--Expanded-6C4AB6)](https://github.com/Lakshya241/MetroMind)
-[![Network](https://img.shields.io/badge/Network-63%20Stations%20%7C%205%20Lines-28A745)](https://github.com/Lakshya241/MetroMind)
-[![Tests](https://img.shields.io/badge/Tests-10%2F10%20Passing-brightgreen)](https://github.com/Lakshya241/MetroMind)
-[![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
-[![GitHub](https://img.shields.io/badge/GitHub-Lakshya241%2FMetroMind-181717?logo=github)](https://github.com/Lakshya241/MetroMind)
+> Educational simulation. The 63 stations and five corridors form a hand-built model. Connections, times, fares and concessions are illustrative. Check with the operator before travelling.
 
-</div>
+## Try it in two minutes
 
----
+Install a **JDK 11 or newer**. From the repository root run `run.bat` on Windows, or use these commands in a shell with wildcard expansion.
 
-## Overview
+```sh
+javac --release 11 -encoding UTF-8 -d bin *.java tests/*.java
+java -cp bin Main
+```
 
-MetroMind is a **Java command-line transit routing and fare computation engine** that models the Bengaluru Namma Metro (BMRCL) network as a weighted directed graph. It finds optimal routes across 63 stations on 5 lines using multiple Dijkstra variants, renders ASCII track schematics, computes BMRCL distance-slab fares with concession passes, and simulates live network disruptions.
+1. Choose **9 → 2** and add ₹100 of demo credit.
+2. Choose **9 → 1**. Enter **Banashankari**, **Indiranagar**, then **10** as the departure hour.
+3. Compare **8 stops with 3 changes** against **10 stops with 1 change**. The faster trip saves three modelled minutes for ₹9 more. Several priorities can produce the same itinerary.
 
-> **Note:** This is a project model. Fares, distances, and station data are approximations and do not represent live BMRCL information.
+![Route comparison from a console run](docs/compare.png)
 
----
+4. Choose **1** to inspect the fewest-stop route. Pay with **1** or cancel with **0**. The ₹36 charge leaves ₹64.
 
-## Features
+![Interchanges and card debit](docs/ride.png)
 
-- 🗺️ **Multi-objective routing** — shortest distance, fastest time, fewest transfers, and a scored *recommended route*
-- 🔀 **State-expanded Dijkstra** — models per-line transfer penalties (3–4 min) for accurate travel-time calculation
-- 💡 **Commuter Friction Heuristic** — `Score = Time + (Transfers × 7) + (Distance × 0.15)` to recommend the most practical route
-- 🖥️ **ASCII track visualizer** — corridor overview and station-by-station terminal schematic with transfer boxes
-- 🎫 **BMRCL fare engine** — 6 distance slabs (₹10–₹60), ₹20 Airport surcharge, 5 ticket/concession types
-- 🚧 **Disruption simulator** — close/reopen stations or track segments; routing avoids unavailable infrastructure instantly
-- 📋 **Journey history** — session log of last 25 trips with timestamps, trip IDs, and re-renderable schematics
-- 📁 **Export** — printable text receipts (`.txt`) and analytical CSVs (route path, full network directory)
-- ✅ **Built-in test suite** — 10 automated verification tests covering routing, fares, disruptions, and exports
+*Images are typeset excerpts from actual console output. Highlighting is for readability.*
 
----
+## Explore
+
+| Menu | What to try |
+| --- | --- |
+| 9 | Compare four priorities, add credit or find stations within N stops |
+| 1, 3 | Get the legacy recommended journey, track diagram and distance-based ticket quotes |
+| 2, 4 | Browse lines, add connections or close Majestic and repeat a search |
+| 5, 6 | Review legacy journeys and export receipts, route CSV or station CSV to `exports/` |
+| 7, 8 | Run the original checks or exit |
+
+A stop is a station reached after boarding. Card mode charges ₹5 per stop, discounted to ₹4.50 outside 08:00–10:00 and 17:00–20:00 (end exclusive). These are project choices. Insufficient funds leave the balance unchanged. Card payments are separate from legacy distance fares and history. Session changes reset on exit. Export names can repeat across runs, so keep important receipts elsewhere.
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                      USER  (CLI)                        │
-└─────────────────────┬───────────────────────────────────┘
-                      │
-┌─────────────────────▼───────────────────────────────────┐
-│              APPLICATION LAYER  (Main.java)             │
-│                                                         │
-│  ConsoleUtils · MetroMindService · FareEngine           │
-│  NetworkDataInitializer · AsciiRouteVisualizer          │
-│  FileExporter · Verification Test Suite                 │
-└─────────────────────┬───────────────────────────────────┘
-                      │
-┌─────────────────────▼───────────────────────────────────┐
-│          DSA CORE  (MetroDSA.java)                      │
-│                                                         │
-│  MetroGraph (Adjacency List)  ·  Station (Vertex)       │
-│  Connection (Weighted Edge)   ·  PathNode (PQ State)    │
-│  RouteEngine: dijkstraDistance · dijkstraTime           │
-│               dijkstraFewestInterchanges · findBestRoute│
-└─────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+  UI[Main · console] --> S[MetroMindService]
+  UI --> C[TravelCard · paise]
+  UI --> B[Reachability · BFS]
+  S --> R[RouteEngine · Dijkstra]
+  S --> F[FareEngine · distance slabs]
+  S --> X[FileExporter · text and CSV]
+  R --> G[MetroGraph · adjacency lists]
+  B --> G
+  N[NetworkDataInitializer] --> G
 ```
 
-| Algorithm | Objective | Complexity |
-|---|---|---|
-| `dijkstraDistance` | Minimize track distance (km) | O((V + E) log V) |
-| `dijkstraTime` | Minimize travel time with transfer delays | O((V·L + E) log(V·L)) |
-| `dijkstraFewestInterchanges` | Minimize transfers, then distance | O((V·L + E) log(V·L)) |
-| `findBestRoute` | Commuter friction score across all 3 candidates | O(1) evaluation |
+Java standard library, UTF-8 files and GitHub Actions. No dependencies, database or API key. [Algorithms, source map and research](EXPLANATION.md)
 
----
+## Verify
 
-## Network
+After compiling with the command above, run from a disposable working directory if you need to protect earlier exports.
 
-5 lines · 63 stations · 8 interchange hubs
-
-| Line | Route | Stations |
-|---|---|---|
-| 🟣 Purple | Challaghatta ↔ Whitefield (Kadugodi) | 16 |
-| 🟢 Green | Madavara (BIEC) ↔ Silk Institute | 17 |
-| 🟡 Yellow | RV Road ↔ Bommasandra (Electronic City) | 11 |
-| 🩷 Pink | Kalena Agrahara ↔ Nagawara | 11 |
-| 🔵 Blue | Central Silk Board ↔ KIAL Airport Terminal | 13 |
-
-**Key interchanges:** Majestic (Purple↔Green) · MG Road (Purple↔Pink) · Central Silk Board (Yellow↔Blue) · KR Puram (Purple↔Blue) · Jayadeva Hospital (Yellow↔Pink) · RV Road (Green↔Yellow) · Nagawara (Pink↔Blue) · Yeshwanthpur (Green↔Blue)
-
----
-
-## Fare Structure
-
-| Distance | Base Fare | Airport Surcharge |
-|---|---|---|
-| 0 – 2 km | ₹10 | +₹20 (KIAL journeys) |
-| 2.1 – 5 km | ₹20 | |
-| 5.1 – 12 km | ₹30 | |
-| 12.1 – 21 km | ₹40 | |
-| 21.1 – 32 km | ₹50 | |
-| > 32 km | ₹60 | |
-
-Concession passes: Token (0%) · Smart Card (10%) · Smart Card Off-Peak (20%) · Student (25%) · Senior Citizen (30%) · Minimum fare floor: ₹10
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- JDK 11 or later
-- `java` and `javac` on your `PATH`
-
-### Run (Windows — Recommended)
-
-```bat
-run.bat
+```sh
+java -cp bin Main --test
+java -cp bin Regression
 ```
 
-```bat
-run.bat --test
-```
+The built-in suite writes sample exports. Regression checks all ordered station pairs against BFS, transfer costs, bidirectional closures, payment refusal, exact balance and peak boundaries. CI targets Java 11, 17 and 21.
 
-### Run (Any Platform)
+## Next steps
 
-```bash
-# Compile
-javac *.java
+Validate a dated transit feed, move fare parameters into versioned configuration and add a persistent transaction ledger with separate receipt IDs. Timetables and live service updates are outside the current model.
 
-# Launch interactive app
-java Main
-
-# Run verification tests
-java Main --test
-```
-
----
-
-## Project Structure
-
-```
-MetroMind/
-├── Main.java          # CLI, fare engine, network setup, visualizer, exports, tests
-├── MetroDSA.java      # Graph model and Dijkstra routing algorithms
-├── run.bat            # Windows one-click compile-and-run launcher
-├── EXPLANATION.md     # Full implementation & DSA deep-dive
-└── exports/           # Auto-generated receipts (.txt) and CSVs
-```
-
-For a complete walkthrough of every class, algorithm, and design decision, see [`EXPLANATION.md`](EXPLANATION.md).
-
----
-
-## Menu Reference
-
-| Option | Feature |
-|---|---|
-| `[1]` | Find Best Route & ASCII Track Map |
-| `[2]` | Explore Transit Network (lines, stations, interchanges) |
-| `[3]` | View Official Fare Structure |
-| `[4]` | Network Operations Simulator (close / reopen stations & tracks) |
-| `[5]` | Recent Journey History |
-| `[6]` | Export Data (receipt `.txt`, route `.csv`, network directory `.csv`) |
-| `[7]` | Run Verification Tests (10/10) |
-| `[8]` | Exit |
-
----
-
-## Author
-
-**Lakshya241** · [GitHub](https://github.com/Lakshya241) · [Repository](https://github.com/Lakshya241/MetroMind)
+Original contributors include [Lakshya241](https://github.com/Lakshya241) and [Harshy-cmd](https://github.com/Harshy-cmd). The enhancements on `harsh` are AI-assisted. Keep this reference implementation separate from independent student assessment.
