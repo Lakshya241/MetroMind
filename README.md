@@ -4,6 +4,14 @@
 
 [Run the planner](#desktop-and-mobile-planner)  /  [Console demo](#console-demo)  /  [Architecture](#architecture)  /  [Verification](#verify)
 
+## Open MetroMind without installing Java
+
+- **Already cloned this version?** Double-click [MetroMind.html](MetroMind.html) in the project folder. Open it locally in a browser with JavaScript enabled.
+- **Windows x64** · [Download the portable app](https://github.com/Lakshya241/MetroMind/releases/latest/download/MetroMind-Windows-x64.zip), extract the entire ZIP and double-click **MetroMind.exe**. Keep the app and runtime folders beside it. The executable is unsigned.
+- **Other systems** · [Download MetroMind.html](https://github.com/Lakshya241/MetroMind/releases/latest/download/MetroMind.html) and open the saved file. Both versions work offline and use the same Java-generated route data.
+
+For checksums see the [release page](https://github.com/Lakshya241/MetroMind/releases/latest). Developers can run `powershell -File .\package-windows.ps1` on Windows x64 with JDK 17 to regenerate the ZIP and HTML under `bin`. Copy the generated HTML to the project root when releasing a new planner.
+
 ## Would you take two extra stops to save three minutes?
 
 **Banashankari → Indiranagar · 10:00**  
